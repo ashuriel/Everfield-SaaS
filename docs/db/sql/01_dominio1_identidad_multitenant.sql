@@ -356,7 +356,7 @@ CREATE TABLE public.auditoria_membresias (
     accion           text        NOT NULL,
     rol_anterior_id uuid        NULL,
     rol_nuevo_id      uuid        NULL,
-    estado_previo_var  text        NULL,
+    estado_previo      text        NULL,
     estado_nuevo       text        NOT NULL,
     motivo           text        NULL,
     id_correlacion   text        NULL,
@@ -375,7 +375,7 @@ CREATE TABLE public.auditoria_membresias (
     CONSTRAINT ck_auditoria_membresias__accion
         CHECK (accion IN ('creado', 'invitado', 'aceptado', 'cambio_rol', 'desactivado', 'reactivado')),
     CONSTRAINT ck_auditoria_membresias__estado_previo
-        CHECK (estado_previo_var IS NULL OR estado_previo_var IN ('invitado', 'activo', 'inactivo')),
+        CHECK (estado_previo IS NULL OR estado_previo IN ('invitado', 'activo', 'inactivo')),
     CONSTRAINT ck_auditoria_membresias__estado_nuevo
         CHECK (estado_nuevo IN ('invitado', 'activo', 'inactivo')),
     CONSTRAINT ck_auditoria_membresias__rol_change

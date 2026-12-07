@@ -169,7 +169,7 @@ Registro estructurado exigido por OpenSpec (actor, acción, fecha) para cada alt
 | `accion` | `text` | No | - | CK `IN ('creado','invitado','aceptado','cambio_rol','desactivado','reactivado')` | Acción. |
 | `rol_anterior_id` | `uuid` | Sí | - | FK → `roles(id)` | Rol anterior (nulo en `creado`/`invitado`). |
 | `rol_nuevo_id` | `uuid` | Sí | - | FK → `roles(id)` | Rol resultante. |
-| `estado_previo_var` | `text` | Sí | - | CK mismo dominio que `membresias_organizacion.estado` | Estado anterior. |
+| `estado_previo` | `text` | Sí | - | CK mismo dominio que `membresias_organizacion.estado` | Estado anterior. |
 | `estado_nuevo` | `text` | No | - | CK mismo dominio | Estado resultante. |
 | `motivo` | `text` | Sí | - | CK ≤ 1000 caracteres | Motivo declarado (recomendado al desactivar). |
 | `id_correlacion` | `text` | Sí | - | CK ≤ 128 caracteres | `traceId` de la solicitud para cruzar con logs. |
