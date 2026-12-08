@@ -3,9 +3,9 @@ info:
   title: Everfield API de sesión y organizaciones
   version: 1.0.0
   description: |
-    Contrato de la primera entrega para frontend. El perfil local integration
-    habilita estas rutas con datos de demostración cuando se configura la
-    contraseña de desarrollo. Las instrucciones están en el README.
+    Contrato del frontend para identidad y organizaciones. El modo PostgreSQL
+    habilita todas las operaciones. El modo de demostración local usa datos
+    en memoria y ofrece selección de organización y gestión de membresías.
 
     Flujo del navegador por HTTPS y desde el mismo origen:
     1. Consultar /identity/csrf y conservar el token de la respuesta.
@@ -53,7 +53,7 @@ paths:
         '400':
           $ref: '#/components/responses/InvalidRequest'
         '401':
-          description: Credenciales inválidas, incluida una cuenta inexistente o deshabilitada.
+          description: Rechazo genérico por credenciales inválidas, cuenta inexistente, deshabilitada o bloqueada.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
@@ -74,7 +74,7 @@ paths:
       summary: Consultar la sesión actual
       responses:
         '200':
-          description: Identidad de la sesión vigente.
+          description: Identidad de la sesión vigente. La respuesta se devuelve con Cache-Control no-store.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
@@ -118,6 +118,44 @@ paths:
                   value: []
         '401':
           $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: createOrganization
+      summary: Crear una organización y su administrador inicial
+      description: Disponible en modo PostgreSQL para cuentas con permiso de creación.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: Organización creada con la membresía administradora del solicitante.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: La cuenta carece del permiso de creación de organizaciones.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '409':
+          $ref: '#/components/responses/ConcurrentChange'
   /organizations/{organizationId}:
     get:
       operationId: getOrganization
@@ -144,6 +182,155 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
               example: { status: 404, title: Not Found, traceId: traza-de-ejemplo }
+  /organizations/{organizationId}/memberships:
+    parameters:
+      - name: organizationId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: listMemberships
+      summary: Listar membresías de la organización
+      description: Requiere el rol admin en esta organización. Incluye membresías desactivadas.
+      responses:
+        '200':
+          description: Membresías del ámbito autorizado.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Membership' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/MembershipForbidden'
+        '404':
+          $ref: '#/components/responses/ScopedNotFound'
+    post:
+      operationId: addMembership
+      summary: Incorporar a un usuario existente
+      description: Requiere el rol admin en esta organización. Reactiva la membresía previa si estaba desactivada.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddMembershipRequest' }
+      responses:
+        '201':
+          description: Membresía activa registrada.
+          headers:
+            Location:
+              schema: { type: string }
+              description: Ruta de la membresía creada o reactivada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/MembershipForbidden'
+        '404':
+          $ref: '#/components/responses/ScopedNotFound'
+        '409':
+          description: El usuario ya tiene una membresía activa o la operación entró en conflicto con un cambio concurrente.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+  /organizations/{organizationId}/memberships/{membershipId}:
+    parameters:
+      - name: organizationId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getMembership
+      summary: Consultar una membresía de la organización
+      description: Requiere el rol admin en esta organización.
+      responses:
+        '200':
+          description: Membresía del ámbito autorizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/MembershipForbidden'
+        '404':
+          $ref: '#/components/responses/ScopedNotFound'
+    delete:
+      operationId: deactivateMembership
+      summary: Desactivar una membresía
+      description: Requiere el rol admin en esta organización. El acceso se revoca incluso para sesiones vigentes.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: La membresía está desactivada.
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/MembershipForbidden'
+        '404':
+          $ref: '#/components/responses/ScopedNotFound'
+        '409':
+          $ref: '#/components/responses/ConcurrentChange'
+  /organizations/{organizationId}/memberships/{membershipId}/role:
+    parameters:
+      - name: organizationId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: changeMembershipRole
+      summary: Cambiar el rol de una membresía activa
+      description: Requiere el rol admin en esta organización.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeMembershipRoleRequest' }
+      responses:
+        '200':
+          description: Membresía con el rol solicitado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/MembershipForbidden'
+        '404':
+          $ref: '#/components/responses/ScopedNotFound'
+        '409':
+          $ref: '#/components/responses/ConcurrentChange'
 components:
   securitySchemes:
     sessionCookie:
@@ -162,6 +349,21 @@ components:
       description: Token devuelto por GET /identity/csrf para el usuario actual.
       schema: { type: string }
   responses:
+    ConcurrentChange:
+      description: La operación entró en conflicto con un cambio concurrente.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    MembershipForbidden:
+      description: La membresía vigente del solicitante no tiene permiso de administración.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ScopedNotFound:
+      description: La organización o la membresía solicitada no está disponible dentro del ámbito autorizado.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
     InvalidRequest:
       description: Entrada inválida o protección CSRF no satisfecha.
       content:
@@ -175,6 +377,25 @@ components:
           schema: { $ref: '#/components/schemas/ProblemDetails' }
           example: { status: 401, title: Unauthorized, traceId: traza-de-ejemplo }
   schemas:
+    Membership:
+      type: object
+      required: [id, userId, role, active]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        role: { type: string, enum: [admin, member] }
+        active: { type: boolean }
+    AddMembershipRequest:
+      type: object
+      required: [userId, role]
+      properties:
+        userId: { type: string, minLength: 1 }
+        role: { type: string, enum: [admin, member] }
+    ChangeMembershipRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [admin, member] }
     CsrfToken:
       type: object
       required: [token]

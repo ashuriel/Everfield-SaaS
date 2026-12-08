@@ -18,13 +18,17 @@ Usar una aplicación ASP.NET Core con un punto de composición para el registro 
 
 ### Identidad y sesión
 
-La opción propuesta para la primera semana es ASP.NET Core Identity con cookie de sesión. El navegador accede a la API desde el mismo origen que el frontend mediante la reescritura de rutas de Vercel. Confirmar el proveedor de identidad con el equipo antes de implementar la autenticación persistente. Un proveedor OIDC gestionado es una alternativa si ya está disponible y el equipo acuerda su integración.
+Se adopta la opción A del [contrato KAN-23](../../../docs/db/KAN-23_Contrato_Persistencia_Backend.md#3-aspnet-core-identity-frente-a-identidad-propia). ASP.NET Core Identity se usa como biblioteca sobre `usuarios`, mediante un almacén propio y los servicios de normalización, hash de contraseña y bloqueo de Identity. Se conserva `IIdentityAccounts`, el esquema de cookie `Everfield.Session` y el contrato HTTP vigente. El `ITicketStore` persistente se implementará sobre `sesiones_usuario`; la ubicación de las claves de Data Protection queda pendiente antes del despliegue de sesiones persistentes.
+
+El navegador accede a la API desde el mismo origen que el frontend mediante la reescritura de Vercel. Para las escrituras, obtiene un token mediante `GET /api/v1/identity/csrf` y envía la cookie antifalsificación y la cabecera `X-CSRF-Token`. Tras iniciar sesión, obtiene un token asociado a la sesión antes de realizar escrituras autenticadas.
 
 Configurar cookies con HttpOnly, Secure y SameSite, proteger operaciones que modifican estado frente a CSRF y aplicar controles de frecuencia al inicio de sesión. Usar un registro de sesión revocable en servidor y comprobar la vigencia de la sesión y del usuario en cada solicitud protegida. Al cerrar sesión, revocar el registro y retirar la cookie. Para la demostración, aprovisionar cuentas de prueba mediante un mecanismo de desarrollo. La propuesta inicial permite crear organizaciones a cuentas habilitadas autorizadas mediante una política explícita. El creador y su membresía administradora se guardan en la misma transacción.
 
 ### Organización y autorización
 
 Listar las organizaciones activas del usuario y usar rutas explícitas como `/api/v1/organizations/{organizationId}/...` para que cada solicitud identifique su contexto. La selección se expresa en la ruta del recurso. Backend valida el identificador, el estado de la organización y la membresía vigente antes de establecer el contexto y resolver permisos. Las políticas revisan los permisos de esa membresía. Usar roles iniciales de administrador y miembro para verificar el contrato. El ámbito de organización acompaña todas las lecturas y escrituras de sus recursos.
+
+Para el alta persistente, la política requiere una cuenta activa con `usuarios.puede_crear_organizaciones`. La organización, su membresía administradora inicial y la auditoría se guardan en la misma transacción. La gestión de membresías consulta el permiso `organizacion.miembros.gestionar` del catálogo RBAC dentro del ámbito resuelto.
 
 Para operaciones protegidas, usar 401 sin sesión, 403 para permisos insuficientes en una organización propia y 404 para una organización inexistente o ajena y para un recurso fuera de la organización autorizada. Registrar cambios de membresía con actor, acción y fecha en la misma transacción que el cambio.
 
@@ -34,11 +38,13 @@ Modelar identidad global, sesión, organización, membresía, rol y auditoría d
 
 El DBA prepara el esquema y aprovisiona PostgreSQL en Neon con un entorno de integración separado de producción. Backend prepara los mapeos EF Core. Ambos revisan el esquema generado frente al modelo acordado y designan responsables para generar, revisar y ejecutar las migraciones. Mantener una sola secuencia de cambios de esquema mediante migraciones EF Core.
 
+La primera migración de KAN-23 se acota a ocho tablas: `usuarios`, `sesiones_usuario`, `organizaciones`, `roles`, `permisos`, `permisos_rol`, `membresias_organizacion` y `auditoria_membresias`, con los índices, restricciones, triggers, catálogos RBAC y permisos correspondientes. Adjuntos, importación, idempotencia, auditoría transversal y los dominios agrícolas se incorporan con sus módulos. Backend genera el mapeo, la migración y el script idempotente; DBA revisa el script y aplica la migración aprobada en Neon de integración con `migrador_bd` por el endpoint directo.
+
 La API usa Npgsql con el endpoint pooled de Neon y un rol de ejecución con los permisos necesarios para la aplicación. Las migraciones usan el endpoint directo y un rol separado con permisos de esquema. Configurar conexiones TLS con validación del certificado y del nombre del servidor. Guardar las credenciales de ejecución en el host de la API y las de migraciones en el entorno que las ejecuta. El aislamiento por organización se aplica por solicitud y no depende de conservar el estado de una conexión entre transacciones.
 
 ### Despliegue del MVP
 
-El navegador accede al frontend en Vercel. Una regla de reescritura de Vercel envía `/api/v1/*` al host HTTPS de ASP.NET Core, conservando el prefijo. ASP.NET Core se despliega como un monolito modular y se conecta a Neon. La plataforma concreta de alojamiento de la API queda pendiente de selección.
+El navegador accede al frontend en Vercel. Una regla de reescritura de Vercel envía `/api/v1/*` al host HTTPS de ASP.NET Core, conservando el prefijo. El monolito modular ASP.NET Core se aloja en Azure App Service (Windows, Free F1, .NET 10). El origen HTTPS de integración es `https://everfield-apis-integratition-c9dth8ffg2c5bgd7.westus3-01.azurewebsites.net`. El 5 de diciembre de 2026 se verificó el despliegue ZIP mediante una solicitud directa a `GET /api/v1/status`, con respuesta HTTP 200 y `{"status":"ok"}`. La conexión a Neon se valida en 5.1 y la reescritura desde Vercel Preview se valida en 5.3.
 
 El frontend llama a rutas relativas y mantiene el mismo origen en el navegador. Validar en Vercel Preview que `Set-Cookie`, las cookies de las solicitudes y `X-CSRF-Token` funcionan a través de la reescritura. Evitar el almacenamiento en caché de las respuestas de sesión y datos autenticados. Preview usa la API y Neon de integración con datos sintéticos.
 

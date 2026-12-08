@@ -22,10 +22,63 @@ dotnet test Everfield.slnx
 Las pruebas de la infraestructura HTTP usan ASP.NET TestHost. El host y estas
 pruebas pueden ejecutarse antes de que esté disponible PostgreSQL.
 
+## Validar la migración inicial de PostgreSQL
+
+Con Docker iniciado, ejecutar la suite contra un PostgreSQL 17 desechable:
+
+```powershell
+$env:EVERFIELD_TEST_POSTGRES = '1'
+dotnet test Everfield.slnx
+Remove-Item Env:EVERFIELD_TEST_POSTGRES
+```
+
+La prueba aprovisiona los roles con `00_roles_neon.sql` en su base desechable
+usando una contraseña temporal generada por la prueba.
+
+El [script idempotente de revisión](docs/db/sql/EF_InitialIdentity_Idempotent.sql)
+se genera desde la migración EF Core. Para regenerarlo, usar `dotnet-ef` 10.0.15
+y una configuración local `ConnectionStrings:Everfield`:
+
+```powershell
+dotnet ef migrations script --idempotent --project src/Everfield.Api --output docs/db/sql/EF_InitialIdentity_Idempotent.sql -- --environment Development
+```
+
+Para el entorno compartido, DBA revisa el script contra KAN-23, comprueba que
+los roles de Neon ya estén aprovisionados y aplica el SQL aprobado con
+`migrador_bd` en el endpoint directo. La API usa `app_ejecucion` mediante
+el endpoint pooled. El arranque de la API no aplica migraciones.
+
+## Probar identidad persistente
+
+En una base local de pruebas con la migración inicial aplicada, guardar la
+conexión del rol de aplicación en `ConnectionStrings:Everfield` mediante
+User Secrets. Desde la raíz del repositorio, aprovisionar una cuenta sintética
+y arrancar la API por HTTPS:
+
+```powershell
+dotnet run --project src/Everfield.Api --no-launch-profile -- --create-test-user usuario.demo
+$env:PostgresIdentity__Enabled = 'true'
+dotnet run --project src/Everfield.Api --launch-profile integration
+```
+
+El primer comando solicita la contraseña en la terminal sin mostrarla. Usar
+entre 12 y 256 caracteres, con mayúscula, minúscula, número y símbolo. La
+cuenta se crea en `usuarios` con el hash de ASP.NET Core Identity y puede
+iniciar sesión con el flujo CSRF documentado. No se crean membresías con este
+comando. El modo persistente habilita las rutas de identidad y usa
+`sesiones_usuario` para conservar sesiones revocables. Las cuentas con MFA
+habilitado requieren un flujo de segundo factor y no pueden iniciar sesión
+mediante este flujo de contraseña.
+
+Para volver al modo de demostración en memoria, quitar
+`PostgresIdentity__Enabled` de la terminal. Para el despliegue de sesiones
+persistentes, la API necesita conservar sus claves de Data Protection entre
+reinicios y compartirlas entre las instancias del mismo entorno.
+
 ## Integración local de identidad y organizaciones
 
 El [contrato OpenAPI](docs/openapi/identity-organizations.v1.yaml) incluye los DTO,
-las cookies, el encabezado CSRF y los ejemplos de respuesta. Para probar las seis
+las cookies, el encabezado CSRF y los ejemplos de respuesta. Para probar las
 rutas con datos en memoria, ejecutar desde la raíz en PowerShell 7:
 
 ```powershell
@@ -43,13 +96,21 @@ está disponible en `https://localhost:7230/openapi/v1.json`.
 - `productor.demo` tiene rol `admin` en `org-1` y `member` en `org-2`.
 - `sin-organizaciones.demo` recibe un listado vacío. Consultar `org-1` con
   esta cuenta devuelve `404`.
+- `administrador.demo` tiene rol `admin` en `org-2`.
 
-Ambas cuentas usan la contraseña local configurada. El cliente consulta
+Las tres cuentas usan la contraseña local configurada. El cliente consulta
 `GET /api/v1/identity/csrf`, envía el token en `X-CSRF-Token` al hacer
 `POST /api/v1/identity/login`, y después puede consultar la sesión,
 `GET /api/v1/organizations` y `GET /api/v1/organizations/org-1`. El navegador
 gestiona las cookies. Para cerrar sesión, obtener un nuevo token con la sesión
 activa y enviarlo en `POST /api/v1/identity/logout`.
+
+Para administrar membresías, usar `/api/v1/organizations/{organizationId}/memberships`
+con una sesión de administrador de esa organización. Obtener el token CSRF con
+la sesión activa antes de enviar una escritura. Para incorporar a
+`sin-organizaciones.demo` en `org-1`, enviar `POST` con
+`{"userId":"user-2","role":"member"}`. Las membresías y su auditoría se
+almacenan en memoria y se reinician con el host.
 
 Se requiere Development y una contraseña local configurada para habilitar
 las rutas. Las sesiones se pierden al reiniciar. Después de detener el host,
@@ -60,3 +121,36 @@ quitar la contraseña de la terminal con
 
 Las respuestas Problem Details incluyen `traceId`. Para un error 500, buscar
 el mismo valor en el campo `TraceId` del registro JSON de la aplicación.
+
+## Añadir un módulo con ámbito de organización
+
+1. Registrar sus servicios en `ApiHost.CreateBuilder` y sus rutas en
+   `ApiHost.Configure`. Agrupar rutas bajo
+   `/api/v1/organizations/{organizationId}` y exigir autenticación con
+   `RequireAuthorization()`.
+2. Obtener el actor de la sesión mediante `PostgresOrganizationAccess.Actor`.
+   Validar el identificador de la ruta y llamar a `ResolveAsync` para resolver
+   la membresía vigente en una organización activa. Devolver `404` si el
+   ámbito no está disponible y `403` si falta el permiso del catálogo.
+3. Filtrar también el recurso por el identificador de la organización
+   autorizada. Proteger escrituras con el token CSRF y guardar cambio y
+   auditoría en la misma transacción. Mantener `Cache-Control: no-store`
+   en las respuestas autenticadas.
+4. Declarar respuestas Problem Details en la ruta y actualizar el contrato
+   OpenAPI. El ejemplo completo está en
+   [la gestión de membresías](src/Everfield.Api/Modules/Identity/PostgresOrganizations.cs).
+   `GET /api/v1/organizations/{organizationId}/memberships/{membershipId}`
+   verifica el ámbito y el permiso antes de buscar la membresía por ambos IDs.
+
+## Demostración de entrega
+
+Ejecutar las pruebas con PostgreSQL 17 según las instrucciones de arriba.
+La prueba `PersistentIdentitySupportsLoginLockoutExpiryAndRevocation` arranca
+la API y reproduce el flujo con un esquema vacío y cuentas sintéticas.
+Para una demostración manual, abrir `/openapi/v1.json` en el perfil
+`integration` y usar dos cuentas de prueba. El administrador de base de
+datos puede habilitar `puede_crear_organizaciones` en esas cuentas.
+Después de iniciar sesión, usar `GET /api/v1/organizations` para obtener
+los IDs y consultar el detalle de cada organización. Probar el alta con
+un nombre vacío (`400`), el acceso sin sesión (`401`), la gestión sin
+permiso (`403`) y el acceso a un recurso ajeno (`404`).

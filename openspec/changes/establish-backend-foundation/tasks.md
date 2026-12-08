@@ -2,10 +2,10 @@
 
 ## 1. Acuerdos de integración
 
-- [ ] 1.1 Backend y DBA acuerdan entidades, claves, restricciones y estados, y registran quién genera, revisa y aplica las migraciones EF Core. Verificar el acuerdo contra el contrato de persistencia del diseño.
-- [ ] 1.2 Backend confirma con el equipo la opción de identidad y sesión y registra la protección CSRF para el acceso desde el mismo origen de Vercel.
-- [ ] 1.3 DBA prepara Neon de integración y facilita, por el canal de secretos acordado, la configuración pooled para la aplicación y la directa para migraciones, con roles separados. Verificar la conectividad TLS con ambos roles. El trabajo local puede avanzar en paralelo.
-- [ ] 1.4 Backend acuerda con el equipo el alojamiento de ASP.NET Core y registra el destino HTTPS de integración para la reescritura de Vercel. Confirmar que el alojamiento admite .NET 10.
+- [x] 1.1 Backend y DBA alinean el alcance inicial de ocho tablas con KAN-23. Backend genera la migración; DBA revisa el SQL y aplica la migración en Neon de integración.
+- [x] 1.2 Backend confirma la opción A de KAN-23 para identidad y sesión y registra la protección CSRF para el acceso desde el mismo origen de Vercel. Véase [Identidad y sesión](design.md#identidad-y-sesión).
+- [x] 1.3 DBA prepara Neon de integración y facilita, por el canal de secretos acordado, la configuración pooled para la aplicación y la directa para migraciones, con roles separados. Verificar la conectividad TLS con ambos roles. El trabajo local puede avanzar en paralelo. Verificado en Neon integration (PostgreSQL 18): migrador_bd directo y app_ejecucion pooled conectan a neondb con TLS y validación de certificado y host.
+- [x] 1.4 Backend acuerda con el equipo el alojamiento de ASP.NET Core y registra el destino HTTPS de integración para la reescritura de Vercel. Confirmar que el alojamiento admite .NET 10. Azure App Service (Windows, Free F1); HTTPS verificado con HTTP 200 en `GET /api/v1/status`. Véase [Despliegue del MVP](design.md#despliegue-del-mvp).
 
 ## 2. Estructura y convenciones de API
 
@@ -17,19 +17,19 @@
 
 ## 3. Persistencia e identidad
 
-- [ ] 3.1 Backend implementa los mapeos EF Core con Npgsql. DBA y Backend revisan la migración inicial conforme al modelo acordado. Verificar con Testcontainers que la migración se aplica sobre PostgreSQL vacío y que la unicidad y las referencias de organización se respetan. Preparar la ejecución controlada de esa migración mediante la conexión directa de Neon.
-- [ ] 3.2 Backend implementa autenticación y sesiones y documenta cómo aprovisionar cuentas de prueba. Verificar por API el inicio válido, el rechazo genérico, la expiración, el cierre de sesión y el rechazo posterior con HTTP 401.
-- [ ] 3.3 Backend documenta en OpenAPI las operaciones HTTP de identidad, sus requisitos de autenticación y sus errores. Verificar el contrato generado contra las respuestas de las pruebas.
+- [x] 3.1 Backend implementa los mapeos EF Core con Npgsql y atiende la revisión de DBA. El [script idempotente](../../../docs/db/sql/EF_InitialIdentity_Idempotent.sql) se valida sobre PostgreSQL 17 vacío con Testcontainers, incluyendo el aprovisionamiento de roles, la unicidad, las referencias de organización y los privilegios de auditoría. Aplicar en Neon en 5.1.
+- [x] 3.2 Backend implementa autenticación y sesiones y documenta cómo aprovisionar cuentas de prueba. Verificar por API el inicio válido, el rechazo genérico, la expiración, el cierre de sesión y el rechazo posterior con HTTP 401.
+- [x] 3.3 Backend documenta en OpenAPI las operaciones HTTP de identidad, sus requisitos de autenticación y sus errores. Verificar el contrato generado contra las respuestas de las pruebas.
 
 ## 4. Organizaciones, membresías y aislamiento
 
-- [ ] 4.1 Backend implementa alta de organización con administrador inicial y listado de organizaciones del usuario. Verificar que el alta guarda ambos registros de forma atómica y el listado incluye únicamente organizaciones con membresía activa.
-- [ ] 4.2 Backend implementa resolución del ámbito organizacional, roles y gestión de membresías con auditoría. Verificar que un administrador en A y miembro en B puede administrar en A, recibe 403 en B y pierde acceso al desactivarse su membresía aun con sesión vigente.
-- [ ] 4.3 Backend comprueba el ámbito en las lecturas y escrituras y documenta las operaciones de organización en OpenAPI. Verificar con dos organizaciones que el acceso a una ajena y el acceso a un recurso ajeno desde un ámbito autorizado devuelven 404, sin datos ni cambios ajenos.
-- [ ] 4.4 Backend documenta cómo incorporar un módulo al host y reutilizar la autorización, el ámbito de organización y los errores comunes. Verificar que las instrucciones corresponden a un endpoint de organización existente.
+- [x] 4.1 Backend implementa alta de organización con administrador inicial y listado de organizaciones del usuario. Verificar que el alta guarda ambos registros de forma atómica y el listado incluye únicamente organizaciones con membresía activa.
+- [x] 4.2 Backend implementa resolución del ámbito organizacional, roles y gestión de membresías con auditoría. Verificar que un administrador en A y miembro en B puede administrar en A, recibe 403 en B y pierde acceso al desactivarse su membresía aun con sesión vigente.
+- [x] 4.3 Backend comprueba el ámbito en las lecturas y escrituras y documenta las operaciones de organización en OpenAPI. Verificar con dos organizaciones que el acceso a una ajena y el acceso a un recurso ajeno desde un ámbito autorizado devuelven 404, sin datos ni cambios ajenos.
+- [x] 4.4 Backend documenta cómo incorporar un módulo al host y reutilizar la autorización, el ámbito de organización y los errores comunes. Verificar que las instrucciones corresponden a un endpoint de organización existente.
 
 ## 5. Integración y entrega
 
-- [ ] 5.1 DBA y Backend aplican a Neon de integración la migración mediante la conexión directa según el reparto acordado. Desplegar el backend con la conexión pooled y confirmar que responde por HTTPS con los datos de prueba esperados.
-- [ ] 5.2 Backend ejecuta `dotnet test` y realiza la demostración de inicio de sesión, cambio de organización, denegaciones de acceso y validación. Verificar que otra persona puede reproducir el arranque y consultar el contrato OpenAPI siguiendo la documentación.
+- [x] 5.1 DBA y Backend aplican a Neon de integración la migración mediante la conexión directa según el reparto acordado. Desplegar el backend con la conexión pooled y confirmar que responde por HTTPS con los datos de prueba esperados. Migración 20261205214256_InitialIdentity aplicada en Neon integration. Azure usa app_ejecucion vía pooled con VerifyFull. Verificados estado 200, inicio 204, sesión 200 persistida, cierre 204 y reutilización 401 con revocación registrada.
+- [x] 5.2 Backend ejecuta `dotnet test` y realiza la demostración de inicio de sesión, cambio de organización, denegaciones de acceso y validación. Verificar que otra persona puede reproducir el arranque y consultar el contrato OpenAPI siguiendo la documentación.
 - [ ] 5.3 Backend y Frontend configuran la reescritura de `/api/v1/*` en Vercel Preview hacia la API de integración. Verificar desde el navegador la emisión y el envío de cookies, el encabezado CSRF, el flujo de sesión y organizaciones y la ausencia de caché para datos autenticados.
