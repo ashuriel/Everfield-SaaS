@@ -1,5 +1,12 @@
 using Everfield.Api.Infrastructure;
+using Everfield.Api.Modules.Identity;
 using Microsoft.EntityFrameworkCore;
+
+if (args is ["--create-test-user", var username])
+{
+    Environment.ExitCode = await TestAccountProvisioning.RunAsync(username);
+    return;
+}
 
 if (args is ["--check-postgres"])
 {

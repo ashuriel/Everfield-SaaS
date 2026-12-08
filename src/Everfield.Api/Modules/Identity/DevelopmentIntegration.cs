@@ -10,14 +10,11 @@ namespace Everfield.Api.Modules.Identity;
 
 internal sealed class DevelopmentIntegration(string password) : IIdentityAccounts
 {
-    private const string ProducerId = "user-1";
-    private const string EmptyAccountId = "user-2";
+    internal const string ProducerId = "user-1";
+    internal const string EmptyAccountId = "user-2";
+    internal const string AdministratorId = "user-3";
     private readonly byte[] passwordHash = SHA256.HashData(Encoding.UTF8.GetBytes(password));
-    private static readonly Organization[] ProducerOrganizations =
-    [
-        new("org-1", "Finca Los Pinos", "admin"),
-        new("org-2", "Cooperativa del Valle", "member")
-    ];
+
 
     public static void Add(IServiceCollection services, string password)
     {
@@ -28,49 +25,28 @@ internal sealed class DevelopmentIntegration(string password) : IIdentityAccount
         services.AddSingleton(new DevelopmentIntegration(password));
         services.AddSingleton<IIdentityAccounts>(provider => provider.GetRequiredService<DevelopmentIntegration>());
         services.AddSingleton<ITicketStore, DevelopmentTicketStore>();
+        services.AddSingleton<DevelopmentOrganizations>();
         services.AddIdentitySessions();
     }
 
-    public static void MapOrganizations(IEndpointRouteBuilder routes)
-    {
-        var group = routes.MapGroup("/api/v1/organizations").RequireAuthorization();
-        group.MapGet("", (ClaimsPrincipal user) => TypedResults.Ok(ListOrganizations(user)))
-            .WithName("listOrganizations")
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
-        group.MapGet("/{organizationId}", GetOrganization)
-            .WithName("getOrganization")
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-    }
-
-    public Task<string?> VerifyAsync(string username, string suppliedPassword, CancellationToken cancellationToken)
+    public Task<VerifiedAccount?> VerifyAsync(string username, string suppliedPassword, CancellationToken cancellationToken)
     {
         var matches = CryptographicOperations.FixedTimeEquals(
             passwordHash, SHA256.HashData(Encoding.UTF8.GetBytes(suppliedPassword)));
-        return Task.FromResult(matches ? username switch
+        return Task.FromResult<VerifiedAccount?>(matches ? username switch
         {
-            "productor.demo" => ProducerId,
-            "sin-organizaciones.demo" => EmptyAccountId,
+            "productor.demo" => new(ProducerId),
+            "sin-organizaciones.demo" => new(EmptyAccountId),
+            "administrador.demo" => new(AdministratorId),
             _ => null
         } : null);
     }
 
     public Task<bool> IsEnabledAsync(string userId, CancellationToken cancellationToken) =>
-        Task.FromResult(userId is ProducerId or EmptyAccountId);
+        Task.FromResult(AccountExists(userId));
 
-    private static Organization[] ListOrganizations(ClaimsPrincipal user) =>
-        user.FindFirstValue(ClaimTypes.NameIdentifier) == ProducerId ? ProducerOrganizations : [];
-
-    private static Results<Ok<Organization>, ProblemHttpResult>
-        GetOrganization(ClaimsPrincipal user, string organizationId)
-    {
-        var organization = ListOrganizations(user).FirstOrDefault(item => item.Id == organizationId);
-        return organization is null
-            ? TypedResults.Problem(statusCode: StatusCodes.Status404NotFound)
-            : TypedResults.Ok(organization);
-    }
-
-    private sealed record Organization(string Id, string Name, string Role);
+    internal static bool AccountExists(string userId) =>
+        userId is ProducerId or EmptyAccountId or AdministratorId;
 
     private sealed class DevelopmentTicketStore : ITicketStore, IDisposable
     {

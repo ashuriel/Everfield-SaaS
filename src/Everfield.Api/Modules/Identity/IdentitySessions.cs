@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Everfield.Api.Modules.Identity;
 
@@ -13,19 +14,23 @@ namespace Everfield.Api.Modules.Identity;
 // whether an account exists and returning only enabled accounts.
 public interface IIdentityAccounts
 {
-    Task<string?> VerifyAsync(string username, string password, CancellationToken cancellationToken);
+    Task<VerifiedAccount?> VerifyAsync(string username, string password, CancellationToken cancellationToken);
     Task<bool> IsEnabledAsync(string userId, CancellationToken cancellationToken);
 }
+
+public sealed record VerifiedAccount(string UserId, string? SecurityStamp = null);
 
 public static class IdentitySessions
 {
     private const string Scheme = "Everfield.Session";
     private const string LoginLimit = "identity-login";
+    internal const string SecurityStampClaim = "everfield:security-stamp";
 
     // Composition requires IIdentityAccounts and an ITicketStore that revokes
     // sessions when removed and honors AuthenticationProperties.ExpiresUtc.
     public static void AddIdentitySessions(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
         services.AddAuthentication(Scheme).AddCookie(Scheme, options =>
         {
             options.Cookie.Name = "__Host-Everfield.Session";
@@ -57,7 +62,11 @@ public static class IdentitySessions
             };
         });
         services.AddOptions<CookieAuthenticationOptions>(Scheme)
-            .Configure<ITicketStore>((options, store) => options.SessionStore = store);
+            .Configure<ITicketStore, TimeProvider>((options, store, clock) =>
+            {
+                options.SessionStore = store;
+                options.TimeProvider = clock;
+            });
         services.AddAuthorization();
         services.AddAntiforgery(options =>
         {
@@ -85,6 +94,11 @@ public static class IdentitySessions
     public static void MapIdentitySessions(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/v1/identity");
+        group.AddEndpointFilter((context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "no-store";
+            return next(context);
+        });
         group.MapGet("/csrf", (HttpContext context, IAntiforgery antiforgery) =>
         {
             var tokens = antiforgery.GetAndStoreTokens(context);
@@ -132,14 +146,16 @@ public static class IdentitySessions
                 .ToDictionary(group => group.Key, group => group.Select(error => error.Item2).ToArray()));
         }
 
-        var userId = await accounts.VerifyAsync(request.Username, request.Password, context.RequestAborted);
-        if (userId is null)
+        var account = await accounts.VerifyAsync(request.Username, request.Password, context.RequestAborted);
+        if (account is null)
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized,
                 detail: "Invalid credentials.");
         }
 
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId)], Scheme);
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, account.UserId)], Scheme);
+        if (account.SecurityStamp is { } stamp)
+            identity.AddClaim(new Claim(SecurityStampClaim, stamp));
         await context.SignInAsync(Scheme, new ClaimsPrincipal(identity));
         return TypedResults.NoContent();
     }
