@@ -3,12 +3,19 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Everfield.Api.Infrastructure;
+using Everfield.Api.Infrastructure.Persistence;
+using Everfield.Api.Infrastructure.Persistence.Entities;
 using Everfield.Api.Modules.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Testcontainers.PostgreSql;
 
 namespace Everfield.Api.Tests;
 
@@ -16,6 +23,365 @@ public sealed class IdentitySessionTests
 {
     private const string BasePath = "/api/v1/identity";
     private const string TestPassword = "test-only-password";
+    private const string PostgresTestPassword = "Everfield-Local-284!";
+
+    [Fact]
+    public async Task GeneratedIdentityOpenApiDescribesSecurityAndResponses()
+    {
+        await using var app = await StartIntegrationAsync("Development", TestPassword);
+        using var client = app.GetTestClient();
+        var paths = (await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json")).GetProperty("paths");
+        var csrf = paths.GetProperty(BasePath + "/csrf").GetProperty("get");
+        Assert.True(csrf.GetProperty("responses").TryGetProperty("200", out _));
+        var login = paths.GetProperty(BasePath + "/login").GetProperty("post");
+        Verify(login, false, true, "204", "400", "401", "409", "429");
+        Assert.True(login.TryGetProperty("requestBody", out _));
+        Verify(paths.GetProperty(BasePath + "/session").GetProperty("get"), true, false, "200", "401");
+        Verify(paths.GetProperty(BasePath + "/logout").GetProperty("post"), true, true, "204", "400", "401");
+
+        static void Verify(JsonElement operation, bool sessionRequired, bool csrfRequired, params string[] statuses)
+        {
+            var security = Assert.Single(operation.GetProperty("security").EnumerateArray());
+            Assert.Equal(sessionRequired, security.TryGetProperty("sessionCookie", out _));
+            Assert.Equal(csrfRequired, security.TryGetProperty("csrfCookie", out _));
+            if (csrfRequired)
+                Assert.Contains(operation.GetProperty("parameters").EnumerateArray(), parameter =>
+                    parameter.GetProperty("name").GetString() == "X-CSRF-Token" &&
+                    parameter.GetProperty("required").GetBoolean());
+            foreach (var status in statuses)
+                Assert.True(operation.GetProperty("responses").TryGetProperty(status, out _), status);
+        }
+    }
+
+    [PostgresFact]
+    public async Task PersistentIdentitySupportsLoginLockoutExpiryAndRevocation()
+    {
+        await using var postgres = new PostgreSqlBuilder("postgres:17").WithDatabase("neondb").Build();
+        await postgres.StartAsync();
+        await using var owner = new NpgsqlConnection(postgres.GetConnectionString());
+        await owner.OpenAsync();
+        var rolePassword = await PostgresTestRoles.BootstrapAsync(owner);
+        var connection = new NpgsqlConnectionStringBuilder(postgres.GetConnectionString())
+        {
+            Password = rolePassword,
+            Username = "migrador_bd"
+        };
+        await using (var migrations = new EverfieldDbContext(new DbContextOptionsBuilder<EverfieldDbContext>()
+            .UseNpgsql(connection.ConnectionString, pg => pg.SetPostgresVersion(17, 0)).Options))
+        {
+            await migrations.Database.MigrateAsync();
+        }
+
+        connection.Username = "app_ejecucion";
+        var clock = new TestClock { Now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) };
+        // Reuse the key provider across hosts, as a deployment does with a shared key ring.
+        var protection = new EphemeralDataProtectionProvider();
+        string cookie;
+        Guid userId;
+        Guid colleagueId;
+        await using (var app = await StartPostgresIdentityAsync(connection.ConnectionString, clock, protection))
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var alice = new User { Id = Guid.CreateVersion7(), NombreUsuario = "alice.demo", NombreVisible = "Alice" };
+            userId = alice.Id;
+            var locked = new User { NombreUsuario = "locked.demo", NombreVisible = "Locked" };
+            var disabled = new User
+            {
+                NombreUsuario = "disabled.demo", NombreVisible = "Disabled", Estado = UserState.Disabled,
+                FechaDeshabilitacion = clock.Now.UtcDateTime
+            };
+            var colleague = new User { Id = Guid.CreateVersion7(), NombreUsuario = "colleague.demo", NombreVisible = "Colleague" };
+            colleagueId = colleague.Id;
+            foreach (var account in new[] { alice, locked, disabled, colleague })
+            {
+                var created = await users.CreateAsync(account, PostgresTestPassword);
+                Assert.True(created.Succeeded, string.Join(", ", created.Errors.Select(error => error.Code)));
+            }
+
+            using var client = app.GetTestClient();
+            client.BaseAddress = new Uri("https://localhost");
+            using var csrf = await SendAsync(client, HttpMethod.Get, "/csrf");
+            var (csrfCookie, token) = await ReadCsrfAsync(csrf);
+            for (var attempt = 0; attempt < 5; attempt++)
+                await AssertRejectedAsync("locked.demo", "wrong-password");
+
+            var database = scope.ServiceProvider.GetRequiredService<EverfieldDbContext>();
+            Assert.True((await database.Usuarios.AsNoTracking()
+                .SingleAsync(user => user.Id == locked.Id)).FinBloqueo > DateTime.UtcNow);
+            await AssertRejectedAsync("locked.demo", PostgresTestPassword);
+            await AssertRejectedAsync("unknown.demo", PostgresTestPassword);
+            await AssertRejectedAsync("disabled.demo", PostgresTestPassword);
+            Assert.Empty(await database.UserSessions.ToListAsync());
+
+            cookie = await LoginAsync(client, "ALICE.DEMO", PostgresTestPassword);
+            var session = await database.UserSessions.AsNoTracking().SingleAsync();
+            Assert.Equal(userId, session.UsuarioId);
+            Assert.Equal(32, session.HashToken.Length);
+            Assert.True(session.TicketSesion.Length > 0);
+            Assert.Equal(clock.Now.UtcDateTime.AddHours(8), session.FechaExpiracion);
+
+            async Task AssertRejectedAsync(string username, string password)
+            {
+                using var response = await SendAsync(client, HttpMethod.Post, "/login", csrfCookie, token,
+                    new { username, password });
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+                Assert.Equal("Invalid credentials.", (await response.Content.ReadFromJsonAsync<JsonElement>())
+                    .GetProperty("detail").GetString());
+                Assert.False(response.Headers.Contains("Set-Cookie"));
+            }
+        }
+
+        await using var restarted = await StartPostgresIdentityAsync(connection.ConnectionString, clock, protection);
+        using var browser = restarted.GetTestClient();
+        browser.BaseAddress = new Uri("https://localhost");
+        using var live = await SendAsync(browser, HttpMethod.Get, "/session", cookie);
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal(userId.ToString(), (await live.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetString());
+        await VerifyPersistentOrganizationsAsync(browser, owner, cookie, userId, colleagueId);
+        clock.Now = clock.Now.AddHours(8);
+        using var expired = await SendAsync(browser, HttpMethod.Get, "/session", cookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
+
+        var newCookie = await LoginAsync(browser, "alice.demo", PostgresTestPassword);
+        using var logoutCsrf = await SendAsync(browser, HttpMethod.Get, "/csrf", newCookie);
+        var (logoutCookie, logoutToken) = await ReadCsrfAsync(logoutCsrf);
+        using var logout = await SendAsync(browser, HttpMethod.Post, "/logout", newCookie + "; " + logoutCookie, logoutToken);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        using var replayed = await SendAsync(browser, HttpMethod.Get, "/session", newCookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, replayed.StatusCode);
+        await using var inspection = restarted.Services.CreateAsyncScope();
+        var sessions = inspection.ServiceProvider.GetRequiredService<EverfieldDbContext>().UserSessions
+            .Where(session => session.UsuarioId == userId);
+        Assert.Equal(2, await sessions.CountAsync());
+        Assert.Equal(SessionRevocationReason.Logout,
+            (await sessions.SingleAsync(session => session.FechaRevocacion != null)).MotivoRevocacion);
+
+        var beforePasswordChange = await LoginAsync(browser, "alice.demo", PostgresTestPassword);
+        var persistedUsers = inspection.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var persistedAlice = await persistedUsers.FindByIdAsync(userId.ToString());
+        Assert.NotNull(persistedAlice);
+        var change = await persistedUsers.ChangePasswordAsync(persistedAlice, PostgresTestPassword, "Changed-Local-192!");
+        Assert.True(change.Succeeded);
+        using var invalidated = await SendAsync(browser, HttpMethod.Get, "/session", beforePasswordChange);
+        Assert.Equal(HttpStatusCode.Unauthorized, invalidated.StatusCode);
+        Assert.Equal(1, await sessions.CountAsync(session =>
+            session.MotivoRevocacion == SessionRevocationReason.PasswordChanged));
+    }
+
+    private static async Task VerifyPersistentOrganizationsAsync(HttpClient browser, NpgsqlConnection owner,
+        string alice, Guid aliceId, Guid colleagueId)
+    {
+        using var denied = await SendOrganizationAsync(browser, HttpMethod.Post, "", alice, new { name = "No privilege" });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        await using (var permissions = new NpgsqlCommand(
+            "UPDATE public.usuarios SET puede_crear_organizaciones=true WHERE id IN (@alice,@colleague)", owner))
+        {
+            permissions.Parameters.AddWithValue("alice", aliceId);
+            permissions.Parameters.AddWithValue("colleague", colleagueId);
+            Assert.Equal(2, await permissions.ExecuteNonQueryAsync());
+        }
+        await using (var inject = new NpgsqlCommand("""
+            CREATE FUNCTION public.fail_test_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+              IF EXISTS (SELECT FROM public.organizaciones WHERE id=NEW.organizacion_id AND nombre='Rollback sample')
+              THEN RAISE EXCEPTION 'Synthetic audit failure'; END IF;
+              RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER fail_test_audit BEFORE INSERT ON public.auditoria_membresias
+              FOR EACH ROW EXECUTE FUNCTION public.fail_test_audit();
+            """, owner))
+            await inject.ExecuteNonQueryAsync();
+
+        using var invalid = await SendOrganizationAsync(browser, HttpMethod.Post, "", alice, new { name = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var failed = await SendOrganizationAsync(browser, HttpMethod.Post, "", alice, new { name = "Rollback sample" });
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        await using (var verify = new NpgsqlCommand("SELECT count(*) FROM public.organizaciones", owner))
+            Assert.Equal(0L, await verify.ExecuteScalarAsync());
+
+        var colleague = await LoginAsync(browser, "colleague.demo", PostgresTestPassword);
+        using var createA = await SendOrganizationAsync(browser, HttpMethod.Post, "", alice, new { name = "A" });
+        Assert.Equal(HttpStatusCode.Created, createA.StatusCode);
+        var orgA = (await createA.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        using var createB = await SendOrganizationAsync(browser, HttpMethod.Post, "", colleague, new { name = "B" });
+        Assert.Equal(HttpStatusCode.Created, createB.StatusCode);
+        var orgB = (await createB.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        using var outside = await GetOrganizationsAsync(browser, $"/{orgB}", alice);
+        Assert.Equal(HttpStatusCode.NotFound, outside.StatusCode);
+        using var addToB = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgB}/memberships", colleague,
+            new { userId = aliceId, role = "member" });
+        Assert.Equal(HttpStatusCode.Created, addToB.StatusCode);
+        var bMember = (await addToB.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        using var list = await GetOrganizationsAsync(browser, "", alice);
+        Assert.Collection((await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray(),
+            a => Assert.Equal("admin", a.GetProperty("role").GetString()),
+            b => Assert.Equal("member", b.GetProperty("role").GetString()));
+        using var forbidden = await GetOrganizationsAsync(browser, $"/{orgB}/memberships", alice);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var wrongScope = await GetOrganizationsAsync(browser, $"/{orgA}/memberships/{bMember}", alice);
+        Assert.Equal(HttpStatusCode.NotFound, wrongScope.StatusCode);
+        using var wrongWrite = await SendOrganizationAsync(browser, HttpMethod.Put, $"/{orgA}/memberships/{bMember}/role",
+            alice, new { role = "admin" });
+        Assert.Equal(HttpStatusCode.NotFound, wrongWrite.StatusCode);
+        using var unchanged = await GetOrganizationsAsync(browser, $"/{orgB}/memberships/{bMember}", colleague);
+        Assert.Equal("member", (await unchanged.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("role").GetString());
+        using var promoted = await SendOrganizationAsync(browser, HttpMethod.Put, $"/{orgB}/memberships/{bMember}/role",
+            colleague, new { role = "admin" });
+        Assert.Equal(HttpStatusCode.OK, promoted.StatusCode);
+        using var remove = await SendOrganizationAsync(browser, HttpMethod.Delete, $"/{orgB}/memberships/{bMember}", colleague);
+        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+        using var inaccessible = await GetOrganizationsAsync(browser, $"/{orgB}", alice);
+        Assert.Equal(HttpStatusCode.NotFound, inaccessible.StatusCode);
+        using var filtered = await GetOrganizationsAsync(browser, "", alice);
+        Assert.Single((await filtered.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+        await using var audit = new NpgsqlCommand("""
+            SELECT string_agg(accion, ',' ORDER BY fecha_ocurrencia,id)
+            FROM public.auditoria_membresias WHERE membresia_id=@id
+            """, owner);
+        audit.Parameters.AddWithValue("id", Guid.Parse(bMember!));
+        // The fake clock and UUIDv7 resolution can tie, so compare the set.
+        var actions = Assert.IsType<string>(await audit.ExecuteScalarAsync()).Split(',');
+        Assert.Equal(new[] {"cambio_rol", "creado", "desactivado"}, actions.Order(StringComparer.Ordinal));
+    }
+
+    private static async Task<WebApplication> StartPostgresIdentityAsync(
+        string connection, TimeProvider clock, IDataProtectionProvider protection)
+    {
+        var builder = ApiHost.CreateBuilder(
+            ["--PostgresIdentity:Enabled=true", $"--ConnectionStrings:Everfield={connection}"], "Testing");
+        builder.Services.AddSingleton(clock);
+        builder.Services.AddSingleton(protection);
+        builder.WebHost.UseTestServer();
+        var application = builder.Build();
+        ApiHost.Configure(application);
+        await application.StartAsync();
+        return application;
+    }
+
+    [Fact]
+    public async Task OrganizationMembershipChangesUseCurrentScopedPermissionsAndAreAudited()
+    {
+        await using var app = await StartIntegrationAsync("Development", TestPassword);
+        using var client = app.GetTestClient();
+        client.BaseAddress = new Uri("https://localhost");
+        var producer = await LoginAsync(client, "productor.demo");
+        var administrator = await LoginAsync(client, "administrador.demo");
+        var empty = await LoginAsync(client, "sin-organizaciones.demo");
+        var input = new { userId = "user-2", role = "member" };
+
+        using var unauthenticated = await client.GetAsync("/api/v1/organizations/org-1/memberships");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        using var noCsrf = await SendOrganizationAsync(client, HttpMethod.Post, "/org-1/memberships", producer,
+            input, includeCsrf: false);
+        Assert.Equal(HttpStatusCode.BadRequest, noCsrf.StatusCode);
+        using var forbidden = await SendOrganizationAsync(client, HttpMethod.Post, "/org-2/memberships", producer, input);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        Assert.Equal("application/problem+json", forbidden.Content.Headers.ContentType?.MediaType);
+
+        using var added = await SendOrganizationAsync(client, HttpMethod.Post, "/org-1/memberships", producer, input);
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var id = (await added.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        Assert.Equal($"/api/v1/organizations/org-1/memberships/{id}", added.Headers.Location?.OriginalString);
+        using var changed = await SendOrganizationAsync(client, HttpMethod.Put,
+            $"/org-1/memberships/{id}/role", producer, new { role = "admin" });
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal("admin", (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("role").GetString());
+        using var before = await GetOrganizationsAsync(client, "/org-1", empty);
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        using var deactivated = await SendOrganizationAsync(client, HttpMethod.Delete, $"/org-1/memberships/{id}", producer);
+        Assert.Equal(HttpStatusCode.NoContent, deactivated.StatusCode);
+        using var session = await SendAsync(client, HttpMethod.Get, "/session", empty);
+        Assert.Equal(HttpStatusCode.OK, session.StatusCode);
+        using var after = await GetOrganizationsAsync(client, "/org-1", empty);
+        Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
+        using var list = await GetOrganizationsAsync(client, "", empty);
+        Assert.Empty((await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+
+        var audits = app.Services.GetRequiredService<DevelopmentOrganizations>().AuditSnapshot();
+        Assert.Equal(new[] { "add", "changeRole", "deactivate" }, audits.Select(entry => entry.Action));
+        Assert.All(audits, entry =>
+        {
+            Assert.Equal("org-1", entry.OrganizationId);
+            Assert.Equal("user-1", entry.Actor);
+            Assert.Equal(id, entry.MembershipId);
+            Assert.NotEqual(default, entry.At);
+            Assert.Equal(TimeSpan.Zero, entry.At.Offset);
+        });
+
+        // An already-issued cookie also observes a role change on its next request.
+        using var promoted = await SendOrganizationAsync(client, HttpMethod.Put,
+            "/org-2/memberships/membership-2/role", administrator, new { role = "admin" });
+        Assert.Equal(HttpStatusCode.OK, promoted.StatusCode);
+        using var nowAllowed = await GetOrganizationsAsync(client, "/org-2/memberships", producer);
+        Assert.Equal(HttpStatusCode.OK, nowAllowed.StatusCode);
+    }
+
+    [Fact]
+    public async Task OrganizationScopeHidesForeignOrganizationsAndResourcesWithoutChangingThem()
+    {
+        await using var app = await StartIntegrationAsync("Development", TestPassword);
+        using var client = app.GetTestClient();
+        client.BaseAddress = new Uri("https://localhost");
+        var producer = await LoginAsync(client, "productor.demo");
+        var administrator = await LoginAsync(client, "administrador.demo");
+        using var foreignList = await GetOrganizationsAsync(client, "/org-1/memberships", administrator);
+        using var foreignAdd = await SendOrganizationAsync(client, HttpMethod.Post, "/org-1/memberships", administrator,
+            new { userId = "user-2", role = "member" });
+        using var wrongScopeRead = await GetOrganizationsAsync(client, "/org-1/memberships/membership-2", producer);
+        using var wrongScopeWrite = await SendOrganizationAsync(client, HttpMethod.Put,
+            "/org-1/memberships/membership-2/role", producer, new { role = "admin" });
+        using var wrongScopeDelete = await SendOrganizationAsync(client, HttpMethod.Delete,
+            "/org-1/memberships/membership-2", producer);
+        using var missingResource = await GetOrganizationsAsync(client, "/org-1/memberships/missing", producer);
+        using var inactiveOrganization = await GetOrganizationsAsync(client, "/org-inactive/memberships", producer);
+        foreach (var denied in new[] { foreignList, foreignAdd, wrongScopeRead, wrongScopeWrite, wrongScopeDelete,
+                     missingResource, inactiveOrganization })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+            var problem = await denied.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.False(problem.TryGetProperty("userId", out _));
+            Assert.False(problem.TryGetProperty("role", out _));
+        }
+        using var foreign = await GetOrganizationsAsync(client, "/org-2/memberships/membership-2", administrator);
+        var unchanged = await foreign.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("member", unchanged.GetProperty("role").GetString());
+        Assert.True(unchanged.GetProperty("active").GetBoolean());
+        Assert.Empty(app.Services.GetRequiredService<DevelopmentOrganizations>().AuditSnapshot());
+    }
+
+    [Fact]
+    public async Task GeneratedOpenApiDocumentsMembershipOperations()
+    {
+        await using var app = await StartIntegrationAsync("Development", TestPassword);
+        using var client = app.GetTestClient();
+        var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        const string memberships = "/api/v1/organizations/{organizationId}/memberships";
+        var paths = document.GetProperty("paths");
+        foreach (var (path, method, status) in new[]
+                 {
+                     (memberships, "get", "200"), (memberships, "post", "201"),
+                     (memberships + "/{membershipId}", "get", "200"),
+                     (memberships + "/{membershipId}", "delete", "204"),
+                     (memberships + "/{membershipId}/role", "put", "200")
+                 })
+        {
+            var operation = paths.GetProperty(path).GetProperty(method);
+            var responses = operation.GetProperty("responses");
+            foreach (var code in new[] { status, "401", "403", "404" })
+                Assert.True(responses.TryGetProperty(code, out _), $"{method} {path}: {code}");
+            var security = Assert.Single(operation.GetProperty("security").EnumerateArray());
+            Assert.True(security.TryGetProperty("sessionCookie", out _));
+            if (method != "get")
+            {
+                Assert.True(security.TryGetProperty("csrfCookie", out _));
+                Assert.Contains(operation.GetProperty("parameters").EnumerateArray(),
+                    parameter => parameter.GetProperty("name").GetString() == "X-CSRF-Token"
+                                 && parameter.GetProperty("required").GetBoolean());
+            }
+        }
+    }
 
     [Fact]
     public async Task DevelopmentHostSupportsTheFrontendFlow()
@@ -146,12 +512,12 @@ public sealed class IdentitySessionTests
         }
     }
 
-    private static async Task<string> LoginAsync(HttpClient client, string username = "tester")
+    private static async Task<string> LoginAsync(HttpClient client, string username = "tester", string password = TestPassword)
     {
         using var csrf = await SendAsync(client, HttpMethod.Get, "/csrf");
         var (cookie, token) = await ReadCsrfAsync(csrf);
         using var response = await SendAsync(client, HttpMethod.Post, "/login", cookie, token,
-            new { username, password = TestPassword });
+            new { username, password });
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var header = Assert.Single(response.Headers.GetValues("Set-Cookie"));
         Assert.Contains("; secure", header, StringComparison.OrdinalIgnoreCase);
@@ -163,6 +529,23 @@ public sealed class IdentitySessionTests
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/organizations" + path);
         request.Headers.Add("Cookie", cookie);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task<HttpResponseMessage> SendOrganizationAsync(HttpClient client, HttpMethod method,
+        string path, string cookie, object? body = null, bool includeCsrf = true)
+    {
+        using var request = new HttpRequestMessage(method, "/api/v1/organizations" + path);
+        if (includeCsrf)
+        {
+            using var csrf = await SendAsync(client, HttpMethod.Get, "/csrf", cookie);
+            var (csrfCookie, token) = await ReadCsrfAsync(csrf);
+            cookie += "; " + csrfCookie;
+            request.Headers.Add("X-CSRF-Token", token);
+        }
+        request.Headers.Add("Cookie", cookie);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
         return await client.SendAsync(request);
     }
 
@@ -217,8 +600,8 @@ public sealed class IdentitySessionTests
     private sealed class TestAccounts : IIdentityAccounts
     {
         public bool Enabled { get; set; } = true;
-        public Task<string?> VerifyAsync(string username, string password, CancellationToken cancellationToken) =>
-            Task.FromResult(Enabled && username == "tester" && password == "test-only-password" ? "user-1" : null);
+        public Task<VerifiedAccount?> VerifyAsync(string username, string password, CancellationToken cancellationToken) =>
+            Task.FromResult<VerifiedAccount?>(Enabled && username == "tester" && password == "test-only-password" ? new("user-1") : null);
         public Task<bool> IsEnabledAsync(string userId, CancellationToken cancellationToken) =>
             Task.FromResult(Enabled && userId == "user-1");
     }
