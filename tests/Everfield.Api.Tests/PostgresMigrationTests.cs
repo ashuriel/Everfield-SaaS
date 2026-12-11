@@ -138,12 +138,19 @@ internal sealed class PostgresFactAttribute : FactAttribute
 
 internal static class PostgresTestRoles
 {
-    public static async Task<string> BootstrapAsync(NpgsqlConnection owner)
+    public static async Task<(string Migrator, string Application)> BootstrapAsync(NpgsqlConnection owner)
     {
-        var password = Guid.NewGuid().ToString("N");
+        var migrator = Guid.NewGuid().ToString("N");
+        var application = Guid.NewGuid().ToString("N");
         var roles = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "00_roles_neon.sql"));
-        await using var command = new NpgsqlCommand(roles.Replace("<desde-gestor-de-secretos>", password), owner);
+        await using var command = new NpgsqlCommand(roles, owner);
         await command.ExecuteNonQueryAsync();
-        return password;
+        // Generated hexadecimal passwords are safe as SQL literals in these utility statements.
+        command.CommandText = $"""
+            ALTER ROLE migrador_bd LOGIN PASSWORD '{migrator}';
+            ALTER ROLE app_ejecucion LOGIN PASSWORD '{application}';
+            """;
+        await command.ExecuteNonQueryAsync();
+        return (migrator, application);
     }
 }

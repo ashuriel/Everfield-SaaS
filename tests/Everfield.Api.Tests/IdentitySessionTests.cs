@@ -60,10 +60,10 @@ public sealed class IdentitySessionTests
         await postgres.StartAsync();
         await using var owner = new NpgsqlConnection(postgres.GetConnectionString());
         await owner.OpenAsync();
-        var rolePassword = await PostgresTestRoles.BootstrapAsync(owner);
+        var passwords = await PostgresTestRoles.BootstrapAsync(owner);
         var connection = new NpgsqlConnectionStringBuilder(postgres.GetConnectionString())
         {
-            Password = rolePassword,
+            Password = passwords.Migrator,
             Username = "migrador_bd"
         };
         await using (var migrations = new EverfieldDbContext(new DbContextOptionsBuilder<EverfieldDbContext>()
@@ -73,6 +73,7 @@ public sealed class IdentitySessionTests
         }
 
         connection.Username = "app_ejecucion";
+        connection.Password = passwords.Application;
         var clock = new TestClock { Now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) };
         // Reuse the key provider across hosts, as a deployment does with a shared key ring.
         var protection = new EphemeralDataProtectionProvider();

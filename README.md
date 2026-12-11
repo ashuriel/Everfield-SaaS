@@ -32,8 +32,13 @@ dotnet test Everfield.slnx
 Remove-Item Env:EVERFIELD_TEST_POSTGRES
 ```
 
-La prueba aprovisiona los roles con `00_roles_neon.sql` en su base desechable
-usando una contraseña temporal generada por la prueba.
+Las pruebas ejecutan `00_roles_neon.sql` y luego habilitan el inicio de sesión
+de los roles de migración y aplicación con contraseñas temporales distintas
+en el contenedor desechable. `FunctionalAlphaBaselineTests` verifica las
+ocho tablas iniciales y carga dos veces los mismos datos QA. Alice es
+administradora en A y miembro en B. Bob administra B y carece de membresía
+en A. Los datos agrícolas de KAN-24 se incorporarán tras las migraciones
+de las tablas que requieren.
 
 El [script idempotente de revisión](docs/db/sql/EF_InitialIdentity_Idempotent.sql)
 se genera desde la migración EF Core. Para regenerarlo, usar `dotnet-ef` 10.0.15
