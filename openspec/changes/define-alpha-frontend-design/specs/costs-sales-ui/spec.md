@@ -10,9 +10,13 @@ Mostrar cuánto cuesta producir y cuánto se vendió, de forma descriptiva y sin
 
 La interfaz SHALL permitir registrar un costo con categoría (insumo, mano de obra, maquinaria, combustible, transporte, servicios, mantenimiento u otro), importe, fecha y vínculo a una actividad, ciclo o unidad.
 
-#### Scenario: Costo ligado a un ciclo
-- **WHEN** la persona registra un costo
-- **THEN** debe elegir al menos un ciclo, actividad o unidad y la interfaz lo muestra en el detalle de ese ciclo
+#### Scenario: Cargo automático de una labor con ciclo
+- **WHEN** se confirma una labor con ciclo e importes totales de mano de obra
+- **THEN** el detalle del ciclo muestra los cargos una sola vez con su labor de origen sin pedir que se vuelvan a registrar
+
+#### Scenario: Costo de unidad sin ciclo
+- **WHEN** se registra un costo exclusivo de la unidad o se genera a partir de una labor sin ciclo
+- **THEN** el detalle de la unidad muestra el costo e indica que queda fuera del cálculo por ciclo hasta que se asigne uno
 
 ### Requirement: Etiquetado no contable
 
@@ -24,11 +28,19 @@ La interfaz SHALL etiquetar los importes como "costos operativos registrados" y 
 
 ### Requirement: Costo por ciclo explicable
 
-La interfaz SHALL mostrar el costo acumulado y el costo por unidad producida con su fórmula, y SHALL mostrar "Datos insuficientes" cuando el denominador no sea válido.
+La interfaz SHALL mostrar el costo acumulado por moneda y el indicador «Costo por unidad comercializable» con su fórmula. SHALL explicar qué dato falta cuando el indicador no pueda calcularse.
+
+#### Scenario: Cálculo con rechazo y merma
+- **WHEN** un ciclo acumula 850 DOP de costo operativo neto y 85 kg comercializables de 100 kg producidos en cosechas confirmadas
+- **THEN** la interfaz muestra «Costo por unidad comercializable» con el cálculo 850 DOP ÷ 85 kg = 10 DOP/kg
 
 #### Scenario: Ciclo con costos y sin cosecha
-- **WHEN** no hay producción registrada
-- **THEN** el costo por unidad muestra "Datos insuficientes" y no 0
+- **WHEN** no hay cosechas confirmadas
+- **THEN** el indicador muestra "Datos insuficientes" y explica que falta una cosecha confirmada
+
+#### Scenario: Cosecha sin denominador válido
+- **WHEN** la cantidad comercializable es cero o se mezclan unidades sin conversión consolidada
+- **THEN** se muestra "Datos insuficientes" con la causa correspondiente y se mantiene visible el costo acumulado
 
 ### Requirement: Directorio de compradores
 
@@ -45,6 +57,14 @@ La interfaz SHALL permitir registrar una venta con producto, cantidad, precio, f
 #### Scenario: Venta confirmada
 - **WHEN** la persona confirma una venta con stock suficiente
 - **THEN** la interfaz muestra el ingreso, el descuento de inventario único y el vínculo a la producción de origen
+
+#### Scenario: Origen de la venta
+- **WHEN** el administrador añade un producto a una venta
+- **THEN** cada línea requiere un saldo de inventario y muestra el ciclo del lote cuando existe
+
+#### Scenario: Encargado de finca
+- **WHEN** el usuario tiene rol Farm Manager
+- **THEN** puede gestionar costos de sus fincas y no se ofrecen compradores, ventas ni ajustes manuales de inventario
 
 #### Scenario: Cantidad mayor al stock
 - **WHEN** la cantidad supera lo disponible

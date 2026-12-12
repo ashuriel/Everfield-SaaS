@@ -8,6 +8,11 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     public async ValueTask<bool> TryHandleAsync(
         HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is BadHttpRequestException { StatusCode: 400 })
+        {
+            await Results.Problem(statusCode: 400, detail: "Invalid request.").ExecuteAsync(context);
+            return true;
+        }
         var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
         logger.LogError("Unhandled API failure {ExceptionType} with trace ID {TraceId}",
             exception.GetType().Name, traceId);

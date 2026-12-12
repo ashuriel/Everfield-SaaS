@@ -23,6 +23,7 @@ internal sealed class DevelopmentOrganizations
         })
     ];
     private readonly List<MembershipAudit> audit = [];
+    internal event Action<string, string>? MembershipChanged;
 
     public static void Map(IEndpointRouteBuilder routes)
     {
@@ -74,7 +75,7 @@ internal sealed class DevelopmentOrganizations
     }
 
     // Resolve current permissions and execute the operation under the same lock.
-    private IResult InScope(string userId, string organizationId, Func<Organization, Membership, IResult> operation)
+    internal IResult InScope(string userId, string organizationId, Func<Organization, Membership, IResult> operation)
     {
         lock (gate)
         {
@@ -100,7 +101,7 @@ internal sealed class DevelopmentOrganizations
             if (!csrfValid)
                 return InvalidCsrf();
             if (!ValidRole(request.Role))
-                return InvalidField("role", "Role must be admin or member.");
+                return InvalidField("role", "Role must be admin, farm_manager or member.");
             if (string.IsNullOrWhiteSpace(request.UserId) || !DevelopmentIntegration.AccountExists(request.UserId))
                 return InvalidField("userId", "An existing user is required.");
 
@@ -126,7 +127,7 @@ internal sealed class DevelopmentOrganizations
             if (!csrfValid)
                 return InvalidCsrf();
             if (!ValidRole(request.Role))
-                return InvalidField("role", "Role must be admin or member.");
+                return InvalidField("role", "Role must be admin, farm_manager or member.");
             if (member.Role == request.Role)
                 return TypedResults.Ok(member);
 
@@ -156,6 +157,7 @@ internal sealed class DevelopmentOrganizations
     private void Save(Organization org, Membership membership, string actor, string action)
     {
         org.Memberships[membership.Id] = membership;
+        MembershipChanged?.Invoke(org.Id, membership.Id);
         audit.Add(new(org.Id, membership.Id, actor, action, DateTimeOffset.UtcNow));
     }
 
@@ -168,19 +170,19 @@ internal sealed class DevelopmentOrganizations
     private static string UserId(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private static OrganizationResponse Project(Organization org, Membership membership) =>
         new(org.Id, org.Name, membership.Role);
-    private static bool ValidRole(string role) => role is "admin" or "member";
+    private static bool ValidRole(string role) => role is "admin" or "member" or "farm_manager";
     private static IResult InvalidCsrf() => TypedResults.Problem(statusCode: 400, detail: "A valid CSRF token is required.");
     private static IResult InvalidField(string name, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [name] = [message] });
 
-    private sealed record Organization(string Id, string Name, bool Active, Dictionary<string, Membership> Memberships)
+    internal sealed record Organization(string Id, string Name, bool Active, Dictionary<string, Membership> Memberships)
     {
         public Membership? ActiveMembership(string userId) =>
             Memberships.Values.FirstOrDefault(member => member.Active && member.UserId == userId);
     }
 
     private sealed record OrganizationResponse(string Id, string Name, string Role);
-    private sealed record Membership(string Id, string UserId, string Role, bool Active);
+    internal sealed record Membership(string Id, string UserId, string Role, bool Active);
     private sealed record AddMembershipRequest(string UserId, string Role);
     private sealed record ChangeRoleRequest(string Role);
     internal sealed record MembershipAudit(string OrganizationId, string MembershipId, string Actor, string Action, DateTimeOffset At);

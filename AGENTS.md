@@ -17,6 +17,29 @@ que corresponda al alcance autorizado.
   material sin resolver, consulta al PO por comportamiento y alcance, al Systems
   Architect y Tech Lead por arquitectura, y al DBA por persistencia.
 
+## Decisiones que requieren intervención
+
+- En cada sesión, al abrir, cambiar o resolver una decisión que requiera a
+  otra persona, actualiza el `tasks.md` del cambio OpenSpec correspondiente.
+  Antes de trabajar, busca allí las filas de tu nombre o rol, también en los
+  cambios relacionados. Para ver las abiertas usa
+  `rg -F '| Pendiente |' openspec/changes -g tasks.md -g '!**/archive/**'`.
+- Usa una fila por intervención con las columnas `Estado`, `Responsable`,
+  `Tarea y referencia`, `Acción` y `Verificación`. Escribe `Pendiente` o
+  `Resuelto`, nombre y rol cuando se conozcan, tarea y requisito o contrato,
+  qué decidir, revisar o implementar, el componente afectado y cómo verificarlo.
+  Separa la revisión del esquema por el DBA del mapeo y la migración de Backend.
+- Mantén una sola fila por acción y enlázala desde las tareas dependientes.
+  Conserva el detalle en el contrato o diseño existente. Distingue la decisión
+  aprobada de la implementación pendiente. Una propuesta o una prueba en
+  memoria no acredita una aprobación técnica ni una migración. Una fila
+  pendiente identifica al responsable y por sí sola no autoriza la ejecución.
+- Al resolver la intervención, registra en la fila la decisión o el resultado,
+  quién lo confirmó, la fecha y la referencia a la evidencia. Para arquitectura
+  enlaza el acuerdo del Decision Log cuando corresponda. Antes de terminar,
+  comprueba que las dependencias nuevas tengan responsable y que ninguna
+  tarea figure cerrada con una intervención necesaria aún pendiente.
+
 ## Implementación y entorno
 
 - La API ASP.NET Core está en [src/Everfield.Api/](src/Everfield.Api/) y la

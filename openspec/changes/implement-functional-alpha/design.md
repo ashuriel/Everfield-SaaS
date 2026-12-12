@@ -2,7 +2,7 @@
 
 ## Context
 
-El monolito ASP.NET Core ya integra identidad y organizaciones con EF Core y Neon. La migración aplicada contiene ocho tablas. KAN-23 y KAN-24 aportan el esquema agrícola de referencia, catálogos, vistas, datos QA y herramientas operativas. El bootstrap actual de Testcontainers aún presupone que el script de roles habilita LOGIN.
+El monolito ASP.NET Core ya integra identidad y organizaciones con EF Core y Neon. La migración aplicada contiene ocho tablas. KAN-23 y KAN-24 aportan el esquema agrícola de referencia, catálogos, vistas, datos QA y herramientas operativas. Las tareas 1.1 y 1.2 verificaron en Testcontainers los roles de prueba y los datos de dos organizaciones.
 
 ## Goals / Non-Goals
 
@@ -18,6 +18,212 @@ El monolito ASP.NET Core ya integra identidad y organizaciones con EF Core y Neo
 4. Validar primero fincas, unidades, cultivos y ciclos. Actividades e insumos usan esos identificadores. Compradores se pueden desarrollar en paralelo. Antes de implementar confirmaciones de cosecha, inventario y ventas, acordar estados, unidad de medida, redondeo, transacción, idempotencia y correcciones conforme al PRD.
 5. Evaluar las cuatro vistas de referencia como fuentes de lectura. Para cada indicador registrar fórmula, unidad, filtros y estados incluidos. Verificar consultas y exportaciones con conjuntos pequeños de resultados calculables a mano.
 6. El frontend consume los contratos del líder. La validación de Azure y Neon puede avanzar antes de que Luis entregue la versión de Vercel Preview. La aceptación final requiere probar los procesos funcionales desde el frontend.
+
+### Estructura agrícola de KAN-26 (tareas 2.1 y 2.2)
+
+El [contrato del primer bloque](first-block-contract.md) recoge las decisiones de
+producto y las dependencias de datos. Los [escenarios de operaciones agrícolas](specs/agricultural-operations/spec.md)
+definen la aceptación. La [interfaz HTTP](../../../docs/openapi/agriculture.v1.json)
+se verifica contra el documento generado por el host.
+
+- **Demostración local.** En Development, la sesión agrícola en memoria comparte
+  con identidad el bloqueo que protege la consulta de membresía y la operación.
+  Los datos se separan por organización y se pierden al detener el proceso.
+  El perfil PostgreSQL mantiene deshabilitadas las rutas agrícolas hasta
+  integrar 2.1. Nunca debe recurrir al almacenamiento temporal de la demo.
+- **Autorización.** Resolver el actor de la sesión y los permisos vigentes en
+  el servidor. Obtener las fincas a través de las unidades del ciclo. Para
+  editar asociaciones, comprobar tanto las actuales como las propuestas.
+  Aplicar el alcance completo antes de filtrar resultados por finca y verificar
+  la delegación de reapertura por separado. Validar CSRF en cada escritura.
+- **Integración con PostgreSQL.** Usar los mapeos de 2.1 y el contexto de
+  organización existente. Para cambiar un padre, bloquear la finca y recorrer
+  los ancestros en la misma transacción. Para cambios de estado, comprobar
+  `version_fila`, enviar el actor autenticado y el motivo al motor y dejar
+  que el trigger registre el único evento persistente. Una versión obsoleta
+  requiere volver a leer el recurso antes de reintentar.
+- **Verificación.** Repetir los recorridos HTTP en PostgreSQL 17 desechable
+  desde una base vacía y desde la migración inicial. Comprobar que los datos
+  sobreviven al reinicio y que un fallo revierte el cambio y su evento juntos.
+
+### Labores e insumos (tarea 2.3)
+
+Las [intervenciones de 2.1–2.4](tasks.md#persistencia-y-operación) separan el
+trabajo de esquema, mapeo y verificación de estas reglas.
+
+- Reutilizar la sesión agrícola, los permisos y la configuración mínima de 2.2.
+  La unidad es obligatoria. Cuando se indique ciclo, resolver la pareja
+  ciclo–unidad y comprobar el acceso a todas sus fincas. En PostgreSQL
+  guardar exclusivamente esa asociación o la unidad independiente, según
+  [KAN-23](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md).
+- Conservar el responsable indicado y obtener de la sesión el autor de cada
+  cambio. Admitir labores planificadas y ejecutadas, participantes con cuenta
+  o cuadrillas por nombre, horas e importes con moneda, notas y GPS opcional.
+  Los filtros por día usan la fecha real o, en su defecto, la planificada en
+  la zona horaria de la organización.
+- La confirmación usa la versión y una clave de idempotencia por organización.
+  Validar todas las líneas y sumar las cantidades convertidas por artículo
+  antes de aplicar consumos. En la demo se conserva la cantidad capturada y
+  se redondea cada salida a cuatro decimales en la unidad del artículo.
+  Revisar el redondeo con el DBA en 3.1. Conservar el identificador de cada línea y su
+  salida. Comprobar el acceso vigente incluso al recuperar un resultado previo.
+  El estado confirmado y el cancelado impiden ediciones directas.
+- La demo utiliza insumos y saldos sintéticos por finca. La escritura real
+  depende de las tablas de 2.1 y del catálogo y los movimientos de 3.2 y 3.3.
+  En PostgreSQL, confirmar labor, clave, auditoría y movimientos en una
+  transacción según KAN-23 §5.1. La labor de cosecha registra trabajo y la
+  producción se contabiliza por separado en 3.3.
+- Las incidencias comparten el alcance de unidad y ciclo de las labores.
+  Las evidencias se reciben como imágenes JPEG o PNG de hasta 5 MiB en la
+  demo, con comprobación de firma y tamaño y un máximo de 50 MiB por
+  organización en memoria. Conservar metadatos y SHA-256
+  separados del contenido privado. Resolver el registro propietario en cada
+  descarga, sin URL pública. Para la integración usar los metadatos de
+  `adjuntos` y `evidencias_operacion` de 2.1 y el almacenamiento privado del SAD.
+
+### Revisión contractual de la tarea 3.1
+
+KAN-26 · Borrador para revisión técnica. La revisión se basa en el PRD v1.0
+aprobado el 16 de noviembre de 2026 (§§ 5.5–5.8) y el SAD v1.0 aprobado el
+18 de noviembre de 2026 (§ 7).
+Referencias de persistencia de [KAN-23, § 5.2](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md),
+[dominio 3](../../../docs/db/sql/03_dominio3_cosecha_inventario_ventas.sql)
+y [vistas](../../../docs/db/sql/04_vistas_y_privilegios.sql).
+
+#### Decisiones del PO del 12 de diciembre de 2026
+
+- **FR-026.** Cada cosecha requiere un ciclo y una unidad productiva vinculada
+  a él. El servidor deduce la finca de la unidad. En policultivo se debe
+  identificar el cultivo asignado a esa unidad en ese ciclo.
+- **FR-026 y FR-017.** La cosecha final registra producción. El cambio del
+  ciclo a «Cosechado» sigue siendo una acción explícita con los permisos y
+  transiciones del [primer bloque](first-block-contract.md).
+- **FR-041.** «Costo por unidad comercializable» divide el costo operativo
+  neto del ciclo en cada moneda entre la cantidad comercializable de sus
+  cosechas confirmadas. Se excluyen rechazos y mermas. La fórmula coincide
+  con `v_resumen_economico_ciclo`.
+- **FR-021, FR-034 y FR-039.** Al confirmar la labor en 3.3, crear un cargo
+  por línea de mano de obra con importe total positivo en su moneda. El total
+  declarado ya incluye a la cuadrilla. Las horas y el jornal por sí solos
+  quedan como referencia. Un insumo sin precio solo descuenta existencias.
+- **FR-039–041.** Heredar el ciclo de la labor cuando exista. Si la labor
+  carece de ciclo o el costo solo está vinculado a la unidad, conservar el
+  cargo en la unidad y excluirlo del indicador hasta que se le asigne un
+  ciclo explícitamente. La vista `v_resumen_economico_ciclo` solo agrega
+  costos con ciclo informado.
+
+#### Alcance HTTP confirmado por el Systems Architect el 12 de diciembre de 2026
+
+En las rutas nuevas de 3.3, usar `Idempotency-Key` para comandos de efecto
+único y `ETag`/`If-Match` para el control de versión de recursos existentes.
+Conservar el [contrato de 2.2 y 2.3](../../../docs/openapi/agriculture.v1.json)
+con `version` en el cuerpo, 409 por versión obsoleta e `idempotencyKey` en la
+confirmación de labores. La validación técnica conjunta permanece pendiente.
+
+#### Límites de transacción propuestos para revisión
+
+| Operación | Efectos que se guardan juntos | Corrección |
+| --- | --- | --- |
+| Cosecha (FR-026–029) | Validar el total reportado contra los lotes y la clasificación de cada lote. Pasar de borrador o pendiente de aprobación a confirmado y registrar una entrada por lote con cantidad comercializable positiva. | Para anular, comprobar disponibilidad y revertir las entradas vinculadas. Si falta saldo, conservar la cosecha y todos sus movimientos. |
+| Inventario y labor (FR-021, FR-032–035, FR-039) | Confirmar la labor, los consumos por línea con saldo anterior y posterior y los cargos de mano de obra en una sola transacción. Una transferencia enlaza salida y entrada. | Conservar el movimiento original y vincular un ajuste autorizado o una reversión única con motivo. |
+| Costos (FR-039–041) | Confirmar el cargo con su origen y moneda. Contabilizar una sola vez cada movimiento que origine un costo. | Conservar el cargo revertido y su contrapartida negativa para calcular el neto. |
+| Venta simple (FR-044–046) | Pasar de borrador a confirmado con comprador, importes y una salida por detalle de inventario. El comprobante es interno y no fiscal. | Cancelar la venta y revertir sus salidas en la misma operación. |
+
+En cada confirmación, validar permisos vigentes, bloquear el registro de origen
+y los saldos en orden estable y verificar la disponibilidad antes de descontar.
+Guardar estado, versión, movimientos, auditoría y resultado de idempotencia en
+la misma transacción. Un fallo revierte el conjunto. La unicidad por origen
+protege también frente a dos solicitudes con claves distintas.
+
+#### Propuesta para Xintao y Eduardo · pendiente de validación
+
+Registrar cada resolución en [transacciones y costos](tasks.md#transacciones-y-costos).
+Las decisiones del PO y del Systems Architect anteriores se mantienen vigentes.
+
+**Origen de cosecha.** Las claves foráneas actuales comprueban cada referencia
+por separado y admiten unidad y asignación nulas. Proponemos que el servicio
+resuelva la asignación única o valide la elegida en policultivo y derive de
+ella unidad, ciclo y finca. Revisar en 3.2 cómo impedir combinaciones
+incoherentes en PostgreSQL. Exigir causa y disposición ante rechazo o merma
+tanto en el servicio como en la base. Hoy el DDL solo exige la causa.
+
+**Precisión y reversión.** Usar las razones del [catálogo](../../../docs/db/sql/05_catalogos_semilla.sql)
+para convertir unidades compatibles. Redondear una vez por línea o lote a cuatro
+decimales, con empates alejados de cero, y sumar después. Con 1 000 lb la
+razón exacta da 453,5924 kg. El factor del lote a seis decimales da 453,5920 kg.
+Proponemos conservar la razón utilizada para que el cálculo sea reproducible.
+Rechazar una conversión positiva que quede en cero y un saco sin equivalencia
+definida si se pretende convertirlo a masa.
+
+En ventas, calcular `redondear(cantidad × precio, 4) − descuento de línea`
+y aplicar el descuento general una vez a la suma. Para 1,2345 × 5,5 el importe
+previo a descuentos es 6,7898. Revertir la cantidad o el importe registrado
+con signo opuesto, sin recalcular con precios o factores posteriores. Validar
+saldo y unicidad de la reversión para todas las líneas antes de aplicarla.
+
+**Costos de labores.** El DDL vincula el cargo a la labor y carece de una
+referencia a la línea de mano de obra. Validar para 3.2 una clave foránea a
+`mano_obra_labor` por organización e identificador de línea y un índice único
+para los cargos derivados de esa línea. Las reversiones deben poder vincularse
+al cargo original. Dos cuadrillas con igual nombre e importe siguen siendo
+dos líneas distintas.
+
+**Compradores (FR-044).** Para 3.2 proponemos alta, consulta, edición y
+desactivación por organización. Código único en la organización y nombre
+visible obligatorios. Si se informa identificación operativa, exigir tipo y
+número juntos. Admitir contacto y condiciones comerciales. La desactivación
+conserva las ventas históricas e impide seleccionar al comprador en ventas nuevas.
+
+**Conflictos HTTP.** El [modelo de datos de KAN-23](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md)
+propone 409 para ediciones concurrentes. El [contrato de persistencia](../../../docs/db/KAN-23_Contrato_Persistencia_Backend.md)
+y [KAN-28](../define-alpha-frontend-design/specs/app-shell-navigation/spec.md)
+coinciden en 412 cuando falla `If-Match`. Ambos documentos de KAN-23 son v1.0
+del 4 de diciembre de 2026 y están pendientes de acuerdo. Validar con Xintao,
+frontend y QA la propuesta de devolver 412 cuando falle `If-Match` y 409
+para inventario insuficiente, estado incompatible o clave reutilizada con
+otro contenido. Explicar cada causa con Problem Details.
+
+**Reintentos.** Revisar permisos antes de devolver un resultado guardado.
+Reservar la clave por organización y operación, con una huella SHA-256 del
+recurso, la versión solicitada y el contenido normalizado. En un reintento
+idéntico, recuperar el resultado antes de comparar la versión actual. Una
+confirmación exitosa ya habrá cambiado esa versión. Otra solicitud con la misma
+clave y distinto contenido produce 409. Con otra clave, la unicidad por origen
+debe seguir impidiendo una segunda entrada, salida, reversión o cargo.
+
+El [DDL de identidad](../../../docs/db/sql/01_dominio1_identidad_multitenant.sql)
+propone siete días para la expiración y el SAD deja el plazo abierto. Separar
+la vigencia de la respuesta del historial de la operación. Las referencias
+`ON DELETE RESTRICT` del dominio 3 impiden borrar claves vinculadas. Acordar
+con el DBA la conservación de la referencia y la depuración del cuerpo de respuesta.
+
+### API local de transacciones (3.3)
+
+El PO autorizó usar provisionalmente la revisión de 3.1 en Development.
+PostgreSQL sigue pendiente de 3.2. Las [intervenciones técnicas](tasks.md#transacciones-y-costos)
+se mantienen abiertas. El catálogo es organizacional. Cada finca tiene su
+ubicación inicial y saldos separados por artículo, ubicación y lote. La demo
+registra las cantidades iniciales de 2.3 como entradas. En `activity-inputs`
+el identificador selecciona un saldo concreto. Una línea equivale a un lote
+y un movimiento. La venta también exige saldo y obtiene el ciclo desde el lote.
+
+Las operaciones usan la sesión y el bloqueo de membresía existentes. Preparar
+los movimientos y cargos antes de publicar los cambios. Los registros y
+respuestas de reintento solo duran hasta reiniciar el proceso. Cada escritura
+comprueba permisos incluso al recuperar una respuesta. Los comandos POST
+nuevos usan `Idempotency-Key` y las modificaciones de recursos existentes
+requieren el `ETag` leído en `If-Match`. Se usa 412 si la versión cambió y
+409 para conflictos de negocio. Mantener los contratos de 2.2 y 2.3.
+
+### Consultas de la sección 4
+
+KAN-26 usa una proyección de lectura por solicitud y organización. El panel y los siete reportes comparten cálculos. La descarga recibe una copia ya autorizada y la serializa fuera del bloqueo de la organización. No se almacenan archivos. Los permisos se evalúan al consultar, incluso en cortes anteriores. Solo administración accede al área comercial.
+
+Las fechas son inclusivas en America/Santo_Domingo, desde el inicio hasta hoy por defecto. Ciclos y labores pendientes usan el último estado al cierre. Confirmaciones y compensaciones impactan en su fecha de registro, conservando fecha de negocio y referencias. El saldo inicial acumula los movimientos anteriores y el final suma entradas y resta salidas. La finca del inventario es la ubicación física. La unidad productiva procede del lote trazable. Los cargos sin ciclo quedan fuera de FR-041 y una asignación posterior solo aplica desde su registro. Un costo de ciclo sin unidad se atribuye a finca solo si es única.
+
+Separar moneda y medida. Calcular sobre decimales y redondear a cuatro posiciones alejándose de cero en empates. Distribuir el descuento de cabecera en proporción al subtotal de línea después del descuento propio antes de filtrar, conservando el residuo. FR-041 usa cargos netos del ciclo entre cantidad comercializable, con causa cuando falta base comparable. Costos e ingresos se presentan separados. FR-043 queda para Beta.
+
+Las [vistas actuales](../../../docs/db/sql/04_vistas_y_privilegios.sql) sirven de contraste al día. La reconstrucción temporal y conciliación persistente quedan asignadas en [4.1–4.3](tasks.md#4-indicadores-reportes-y-exportaciones). La demo usa eventos en memoria. No habilitar los endpoints contra PostgreSQL hasta disponer de la integración.
 
 ## Risks / Trade-offs
 

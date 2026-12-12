@@ -22,13 +22,17 @@ La interfaz SHALL presentar un panel con ciclos activos, labores pendientes, pro
 
 La interfaz SHALL mostrar con cada indicador su período, unidad, fórmula y completitud de datos, y MUST NOT mostrar cero para un dato faltante.
 
-#### Scenario: Margen parcial
-- **WHEN** faltan costos o ingresos
-- **THEN** el margen se marca como parcial, indica qué falta y no se presenta como definitivo
+#### Scenario: Costos y ventas separados
+- **WHEN** se consulta el panel en Alpha
+- **THEN** se muestran costos y ventas por separado según permisos y el costo por unidad comercializable indica la causa si falta información
+
+#### Scenario: Encargado de finca
+- **WHEN** consulta o exporta como Farm Manager
+- **THEN** se muestran operaciones, costos, inventario agregado e historial de su alcance sin ventas, compradores ni ingresos
 
 ### Requirement: Reportes exportables
 
-La interfaz SHALL permitir generar reportes por ciclo, producción, insumos, inventario y ventas en PDF, CSV o XLSX mostrando período, unidad, totales y fecha de generación.
+La interfaz SHALL permitir generar reportes por ciclo, producción, insumos, inventario, costos, ventas e historial en PDF, CSV o XLSX mostrando período, unidad, totales y fecha de generación.
 
 #### Scenario: Exportación con error
 - **WHEN** la generación del reporte falla

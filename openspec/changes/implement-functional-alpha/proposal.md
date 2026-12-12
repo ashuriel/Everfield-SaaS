@@ -6,7 +6,7 @@ KAN-26 lleva Everfield desde la base de identidad y organizaciones hasta un Func
 
 ## What Changes
 
-- Incorporar fincas, unidades productivas, cultivos, ciclos, actividades e insumos.
+- Incorporar fincas, unidades productivas, cultivos, ciclos, labores, insumos, mano de obra, incidencias y evidencias.
 - Integrar producción, cosechas, inventario, costos, compradores y ventas con trazabilidad e integridad.
 - Exponer indicadores, dashboards, reportes y exportaciones con alcance por organización.
 - Validar el esquema incremental, los flujos HTTP y su integración con el frontend.
@@ -15,7 +15,7 @@ KAN-26 lleva Everfield desde la base de identidad y organizaciones hasta un Func
 
 ### New Capabilities
 
-- `agricultural-operations`: Fincas, unidades productivas, cultivos, ciclos y registro de actividades e insumos.
+- `agricultural-operations`: Estructura agrícola, ciclos, labores con insumos y mano de obra, incidencias y evidencias privadas.
 - `agricultural-transactions`: Producción, cosechas, inventario, costos y ventas, incluido el catálogo de compradores.
 - `agricultural-reporting`: Indicadores, dashboards, reportes y exportaciones.
 

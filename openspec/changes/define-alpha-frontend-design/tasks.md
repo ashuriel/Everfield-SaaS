@@ -43,13 +43,21 @@
 
 - [x] 5.1 Conectar el recorrido de demostración como prototipo navegable.
 - [ ] 5.2 Revisión con el Product Owner (Luis Sánchez) y ajuste de alcance del corte del 14 de diciembre.
+  - Contrastar las pantallas de cosecha y costos con las [decisiones de producto de KAN-26](../implement-functional-alpha/design.md#revisión-contractual-de-la-tarea-31) para FR-026, FR-028, FR-029 y FR-041. Verificar el policultivo, la cosecha final, el caso sin entrada de inventario y el indicador por unidad comercializable.
 - [ ] 5.3 Documentar componentes y tokens en Figma y marcar las pantallas "Listo para desarrollo".
 
 ## 6. Acuerdos con el backend
 
 - [ ] 6.1 Enviar a Xintao la tabla de Necesidades del frontend hacia el backend y acordar el contrato de los dominios 2 y 3.
+  - Contrastar también [panel y reportes](specs/dashboard-reports-import-ui/spec.md) con los [filtros y permisos de KAN-26](../implement-functional-alpha/specs/agricultural-reporting/spec.md). Luis y QA verifican las descargas y la ausencia de datos comerciales para Farm Manager.
+  - Verificar los cargos automáticos por labor y los costos sin ciclo en el detalle de unidad (FR-021, FR-039–041). Distinguir los encabezados de las rutas nuevas de los campos de las rutas de 2.2 y 2.3 según [KAN-26](../implement-functional-alpha/design.md#revisión-contractual-de-la-tarea-31).
 - [ ] 6.2 Acordar dónde vive el frontend en el repositorio (carpeta, nombre) y configurar en desarrollo un proxy que lleve `/api/v1` a `https://localhost:7230`, para mantener el mismo origen.
-- [ ] 6.3 Con Backend, completar la tarea 5.3 de `establish-backend-foundation` (reescritura en Vercel Preview) y verificar cookies, encabezado CSRF y ausencia de caché.
+- [ ] 6.3 Con Backend, completar la [tarea 5.3 de la base backend](../establish-backend-foundation/tasks.md#5-integración-y-entrega) y verificar cookies, encabezado CSRF y ausencia de caché.
+
+| Estado | Responsable | Tarea y referencia | Acción | Verificación |
+| --- | --- | --- | --- | --- |
+| Pendiente | Xintao · Tech Lead | 6.1 · KAN-28 | Revisar con Luis las [necesidades de sesión y permisos](design.md#necesidades-del-frontend-hacia-el-backend) frente al [OpenAPI vigente](../../../docs/openapi/identity-organizations.v1.yaml). | Registrar qué campos para nombre visible, permisos efectivos y creación de organizaciones cubre el contrato y cuáles requieren acuerdo. |
+| Pendiente | Luis · Frontend | 6.1 · KAN-26 | Contrastar las pantallas con los acuerdos de [operación](../implement-functional-alpha/tasks.md#persistencia-y-operación), [transacciones](../implement-functional-alpha/tasks.md#transacciones-y-costos) y [reportes](../implement-functional-alpha/specs/agricultural-reporting/spec.md). | Verificar con QA permisos, ciclo y unidad, selección manual de lote, venta con saldo obligatorio, cargos sin ciclo, indicadores, conflictos, tres descargas y ausencia de información comercial para Farm Manager. |
 
 ## 7. Cierre
 
