@@ -214,6 +214,27 @@ public sealed class IdentitySessionTests
             new { userId = aliceId, role = "member" });
         Assert.Equal(HttpStatusCode.Created, addToB.StatusCode);
         var bMember = (await addToB.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        await using var createFarm = new NpgsqlCommand("""
+            INSERT INTO public.fincas (organizacion_id, nombre, localidad, usuario_responsable_id)
+            VALUES (@org, 'Finca PostgreSQL', 'La Vega', @actor)
+            RETURNING id;
+            """, owner);
+        createFarm.Parameters.AddWithValue("org", Guid.Parse(orgA!));
+        createFarm.Parameters.AddWithValue("actor", aliceId);
+        var farmId = Assert.IsType<Guid>(await createFarm.ExecuteScalarAsync());
+        using var farmList = await GetOrganizationsAsync(browser, $"/{orgA}/farms", alice);
+        Assert.Equal(HttpStatusCode.OK, farmList.StatusCode);
+        Assert.True(farmList.Headers.CacheControl?.NoStore);
+        var farm = Assert.Single((await farmList.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+        Assert.Equal(farmId, farm.GetProperty("id").GetGuid());
+        using var farmDetail = await GetOrganizationsAsync(browser, $"/{orgA}/farms/{farmId}", alice);
+        Assert.Equal(HttpStatusCode.OK, farmDetail.StatusCode);
+        Assert.Equal("Finca PostgreSQL", (await farmDetail.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("data").GetProperty("name").GetString());
+        using var otherOrgFarm = await GetOrganizationsAsync(browser, $"/{orgB}/farms/{farmId}", colleague);
+        Assert.Equal(HttpStatusCode.NotFound, otherOrgFarm.StatusCode);
+        using var memberWithoutFarmAccess = await GetOrganizationsAsync(browser, $"/{orgB}/farms", alice);
+        Assert.Equal(HttpStatusCode.Forbidden, memberWithoutFarmAccess.StatusCode);
         using var list = await GetOrganizationsAsync(browser, "", alice);
         Assert.Collection((await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray(),
             a => Assert.Equal("admin", a.GetProperty("role").GetString()),
@@ -227,6 +248,38 @@ public sealed class IdentitySessionTests
         Assert.Equal(HttpStatusCode.NotFound, wrongWrite.StatusCode);
         using var unchanged = await GetOrganizationsAsync(browser, $"/{orgB}/memberships/{bMember}", colleague);
         Assert.Equal("member", (await unchanged.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("role").GetString());
+        createFarm.Parameters["org"].Value = Guid.Parse(orgB!);
+        createFarm.Parameters["actor"].Value = colleagueId;
+        var farmB = Assert.IsType<Guid>(await createFarm.ExecuteScalarAsync());
+        await using var provisionManager = new NpgsqlCommand("""
+            UPDATE public.membresias_organizacion SET rol_id = (SELECT id FROM public.roles WHERE codigo = 'farm_manager')
+             WHERE organizacion_id = @org AND id = @member;
+            """, owner);
+        provisionManager.Parameters.AddWithValue("org", Guid.Parse(orgB!));
+        provisionManager.Parameters.AddWithValue("member", Guid.Parse(bMember!));
+        Assert.Equal(1, await provisionManager.ExecuteNonQueryAsync());
+        var scopesPath = $"/{orgB}/memberships/{bMember}/farm-scopes";
+        using var unassigned = await GetOrganizationsAsync(browser, $"/{orgB}/farms/{farmB}", alice);
+        Assert.Equal(HttpStatusCode.NotFound, unassigned.StatusCode);
+        var assignment = new { version = 0, farms = new[] { new { farmId = farmB, canReopen = true } } };
+        using var crossScope = await SendOrganizationAsync(browser, HttpMethod.Put, scopesPath, colleague,
+            new { version = 0, farms = new[] { new { farmId, canReopen = true } } });
+        Assert.Equal(HttpStatusCode.NotFound, crossScope.StatusCode);
+        using var assigned = await SendOrganizationAsync(browser, HttpMethod.Put, scopesPath, colleague, assignment);
+        Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
+        Assert.Equal(1, (await assigned.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("version").GetInt32());
+        using var stale = await SendOrganizationAsync(browser, HttpMethod.Put, scopesPath, colleague, assignment);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using var assignedAccess = await GetOrganizationsAsync(browser, $"/{orgB}/farms/{farmB}", alice);
+        Assert.Equal(HttpStatusCode.OK, assignedAccess.StatusCode);
+        await using var scopeAudit = new NpgsqlCommand("""
+            SELECT count(*) FROM public.auditoria_alcances_finca
+             WHERE membresia_id = @member AND usuario_actor_id = @actor AND version_nueva = 1
+               AND permisos_anteriores = '[]'::jsonb AND permisos_nuevos->0->>'canReopen' = 'true';
+            """, owner);
+        scopeAudit.Parameters.AddWithValue("member", Guid.Parse(bMember!));
+        scopeAudit.Parameters.AddWithValue("actor", colleagueId);
+        Assert.Equal(1L, await scopeAudit.ExecuteScalarAsync());
         using var promoted = await SendOrganizationAsync(browser, HttpMethod.Put, $"/{orgB}/memberships/{bMember}/role",
             colleague, new { role = "admin" });
         Assert.Equal(HttpStatusCode.OK, promoted.StatusCode);
@@ -234,6 +287,8 @@ public sealed class IdentitySessionTests
         Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
         using var inaccessible = await GetOrganizationsAsync(browser, $"/{orgB}", alice);
         Assert.Equal(HttpStatusCode.NotFound, inaccessible.StatusCode);
+        using var revokedFarm = await GetOrganizationsAsync(browser, $"/{orgB}/farms/{farmB}", alice);
+        Assert.Equal(HttpStatusCode.NotFound, revokedFarm.StatusCode);
         using var filtered = await GetOrganizationsAsync(browser, "", alice);
         Assert.Single((await filtered.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
         await using var audit = new NpgsqlCommand("""
