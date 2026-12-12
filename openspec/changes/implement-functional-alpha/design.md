@@ -215,6 +215,16 @@ nuevos usan `Idempotency-Key` y las modificaciones de recursos existentes
 requieren el `ETag` leído en `If-Match`. Se usa 412 si la versión cambió y
 409 para conflictos de negocio. Mantener los contratos de 2.2 y 2.3.
 
+### Consultas de la sección 4
+
+KAN-26 usa una proyección de lectura por solicitud y organización. El panel y los siete reportes comparten cálculos. La descarga recibe una copia ya autorizada y la serializa fuera del bloqueo de la organización. No se almacenan archivos. Los permisos se evalúan al consultar, incluso en cortes anteriores. Solo administración accede al área comercial.
+
+Las fechas son inclusivas en America/Santo_Domingo, desde el inicio hasta hoy por defecto. Ciclos y labores pendientes usan el último estado al cierre. Confirmaciones y compensaciones impactan en su fecha de registro, conservando fecha de negocio y referencias. El saldo inicial acumula los movimientos anteriores y el final suma entradas y resta salidas. La finca del inventario es la ubicación física. La unidad productiva procede del lote trazable. Los cargos sin ciclo quedan fuera de FR-041 y una asignación posterior solo aplica desde su registro. Un costo de ciclo sin unidad se atribuye a finca solo si es única.
+
+Separar moneda y medida. Calcular sobre decimales y redondear a cuatro posiciones alejándose de cero en empates. Distribuir el descuento de cabecera en proporción al subtotal de línea después del descuento propio antes de filtrar, conservando el residuo. FR-041 usa cargos netos del ciclo entre cantidad comercializable, con causa cuando falta base comparable. Costos e ingresos se presentan separados. FR-043 queda para Beta.
+
+Las [vistas actuales](../../../docs/db/sql/04_vistas_y_privilegios.sql) sirven de contraste al día. La reconstrucción temporal y conciliación persistente quedan asignadas en [4.1–4.3](tasks.md#4-indicadores-reportes-y-exportaciones). La demo usa eventos en memoria. No habilitar los endpoints contra PostgreSQL hasta disponer de la integración.
+
 ## Risks / Trade-offs
 
 - El DDL completo y la base ya migrada tienen distintos puntos de partida. Probar desde cero y desde la línea base antes de aplicar en Neon.

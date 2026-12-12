@@ -148,6 +148,9 @@ public sealed partial class AgricultureTests
         Assert.Equal(2, totals.HarvestIds.Length);
         Assert.Null(totals.CostPerMarketableUnit);
         Assert.Equal("requiere_conversion_unidades_mixtas", totals.Missing);
+        var report = await Get<AgriculturalReport>($"/dashboard?cycleId={draft.CycleId}");
+        Assert.Equal(totals.Missing, Total(report, "costPerMarketableUnit").Missing);
+        Assert.Equal(2, report.Totals.Count(t => t.Code == "produced"));
     }
 
     [Fact]

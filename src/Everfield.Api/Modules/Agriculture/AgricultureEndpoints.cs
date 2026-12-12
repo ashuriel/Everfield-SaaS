@@ -33,6 +33,7 @@ internal static partial class AgricultureEndpoints
 
         MapFieldWork(group);
         MapTransactions(group);
+        MapReporting(group);
 
         group.MapGet("/setup", (HttpContext h, string organizationId) =>
             Run(h, organizationId, s => s.Setup()))

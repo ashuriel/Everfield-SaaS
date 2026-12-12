@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Everfield.Api.Infrastructure;
+using Everfield.Api.Modules.Agriculture;
+using Everfield.Api.Modules.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 
@@ -49,9 +52,13 @@ internal static class SessionClient
         return await client.SendAsync(request);
     }
 
-    internal static async Task<WebApplication> StartIntegrationAsync(string environment, string? password)
+    internal static async Task<WebApplication> StartIntegrationAsync(string environment, string? password,
+        TimeProvider? agriculturalClock = null)
     {
         var builder = ApiHost.CreateBuilder(["--DevelopmentIntegration:Password=" + password], environment);
+        if (agriculturalClock != null)
+            builder.Services.AddSingleton<IAgriculturalSession>(services =>
+                new DevelopmentAgriculture(services.GetRequiredService<DevelopmentOrganizations>(), agriculturalClock));
         builder.WebHost.UseTestServer();
         var app = builder.Build();
         ApiHost.Configure(app);

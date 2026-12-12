@@ -111,12 +111,20 @@ internal sealed partial class AgriculturalOperations
         decimal? quantity = units.Length == 1
             ? harvests.Sum(h => h.Data.HarvestData.Lots.Sum(l => l.Marketable)) : null;
         var net = entries.Sum(e => e.Data.Cost.Amount);
-        string? missing = !entries.Any(c => c.State == "confirmado" && c.Data.ReversalOf == null)
-            ? "sin_costos_confirmados" : units.Length == 0 ? "sin_cosecha_confirmada"
-            : units.Length > 1 ? "requiere_conversion_unidades_mixtas"
-            : quantity <= 0 ? "sin_cantidad_comercializable" : null;
+        var (value, missing) = MarketableCost(net, entries.Any(c => c.State == "confirmado" &&
+            c.Data.ReversalOf == null), units.Length, quantity);
         return TypedResults.Ok(new CostSummary(id, currency, net, quantity, units.Length == 1 ? units[0] : null,
-            missing == null ? Round(net / quantity!.Value) : null, missing,
+            value, missing,
             entries.Select(c => c.Id).ToArray(), harvests.Select(h => h.Id).ToArray()));
+    }
+
+    private static (decimal? Value, string? Missing) MarketableCost(decimal net, bool hasCosts,
+        int measures, decimal? quantity)
+    {
+        if (!hasCosts) return (null, "sin_costos_confirmados");
+        if (measures == 0) return (null, "sin_cosecha_confirmada");
+        if (measures > 1) return (null, "requiere_conversion_unidades_mixtas");
+        if (quantity is not > 0) return (null, "sin_cantidad_comercializable");
+        return (Round(net / quantity.Value), null);
     }
 }

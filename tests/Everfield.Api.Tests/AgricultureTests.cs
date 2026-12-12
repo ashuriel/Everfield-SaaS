@@ -22,7 +22,7 @@ public sealed partial class AgricultureTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        app = await StartIntegrationAsync("Development", TestPassword);
+        app = await StartIntegrationAsync("Development", TestPassword, reportClock);
         client = app.GetTestClient();
         client.BaseAddress = new Uri("https://localhost");
         admin = await LoginAsync(client, "administrador.demo");

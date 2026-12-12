@@ -3,7 +3,7 @@
   "info": {
     "title": "Everfield · Estructura y operaciones agrícolas",
     "version": "1.0.0",
-    "description": "KAN-26 · 2.2, 2.3 y 3.3 en Development, datos en memoria. Usar sesión y CSRF de identidad. En 2.2 y 2.3 editar con version y data en el cuerpo. En 3.3 usar Idempotency-Key para POST y el ETag (con comillas) en If-Match para modificar un recurso. Responsables por userId y permisos por membershipId. productionUnitId del cultivo identifica una unidad de medida. El admin gestiona catálogos, fincas, movimientos manuales y operaciones comerciales. El farm_manager gestiona unidades, ciclos, labores, incidencias, cosechas y costos y consulta saldos en sus fincas asignadas. Un ciclo requiere acceso a todas sus fincas."
+    "description": "KAN-26 · 2.2, 2.3, 3.3 y sección 4 en Development, datos en memoria. Usar sesión y CSRF de identidad. En 2.2 y 2.3 editar con version y data en el cuerpo. En 3.3 usar Idempotency-Key para POST y el ETag (con comillas) en If-Match para modificar un recurso. Responsables por userId y permisos por membershipId. productionUnitId del cultivo identifica una unidad de medida. El admin gestiona catálogos, fincas, movimientos manuales y operaciones comerciales. El farm_manager gestiona unidades, ciclos, labores, incidencias, cosechas y costos y consulta saldos en sus fincas asignadas. Puede exportar los reportes operativos de su alcance. Ventas, compradores e ingresos solo para administración. Un ciclo requiere acceso a todas sus fincas."
   },
   "servers": [{"url":"/"}],
   "paths": {
@@ -34,6 +34,94 @@
         ],
         "responses": {
           "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CostSummary"}}}},
+          "400": {"description":"Bad Request","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/dashboard": {
+      "get": {
+        "tags": ["Agriculture"],
+        "description": "Fechas inclusivas en America/Santo_Domingo, desde el inicio hasta hoy por defecto. Estados y saldos al cierre. Flujos por fecha de confirmación o compensación. Indicadores por finca, unidad productiva, ciclo y moneda. Ventas solo para administración.",
+        "operationId": "getAgriculturalDashboard",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"from","in":"query","schema":{"type":"string","format":"date"}},
+          {"name":"to","in":"query","schema":{"type":"string","format":"date"}},
+          {"name":"farmId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"unitId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"cycleId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"itemId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"buyerId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"currency","in":"query","schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgriculturalReport"}}}},
+          "400": {"description":"Bad Request","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/reports/{reportType}": {
+      "get": {
+        "tags": ["Agriculture"],
+        "description": "Fechas inclusivas en America/Santo_Domingo, desde el inicio hasta hoy por defecto. Estados y saldos al cierre. Flujos por fecha de confirmación o compensación. cycles, production, inputs, inventory, costs, sales o history. itemId en production, inputs, inventory y sales. buyerId solo en sales. currency en costs y sales. Solo administración consulta ventas.",
+        "operationId": "getAgriculturalReport",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"reportType","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"from","in":"query","schema":{"type":"string","format":"date"}},
+          {"name":"to","in":"query","schema":{"type":"string","format":"date"}},
+          {"name":"farmId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"unitId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"cycleId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"itemId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"buyerId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"currency","in":"query","schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgriculturalReport"}}}},
+          "400": {"description":"Bad Request","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/reports/{reportType}/export": {
+      "get": {
+        "tags": ["Agriculture"],
+        "description": "Descarga con format=csv, xlsx o pdf. Fechas inclusivas en America/Santo_Domingo, desde el inicio hasta hoy por defecto. Estados y saldos al cierre. Flujos por fecha de confirmación o compensación. cycles, production, inputs, inventory, costs, sales o history. itemId en production, inputs, inventory y sales. buyerId solo en sales. currency en costs y sales. Solo administración consulta ventas.",
+        "operationId": "exportAgriculturalReport",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"reportType","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"from","in":"query","schema":{"type":"string","format":"date"}},
+          {"name":"to","in":"query","schema":{"type":"string","format":"date"}},
+          {"name":"farmId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"unitId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"cycleId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"itemId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"buyerId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"currency","in":"query","schema":{"type":"string"}},
+          {"name":"format","in":"query","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {"schema":{"type":"string","format":"binary"}},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {"schema":{"type":"string","format":"binary"}},
+              "application/pdf": {"schema":{"type":"string","format":"binary"}}
+            }
+          },
           "400": {"description":"Bad Request","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}},
           "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
           "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
@@ -1674,6 +1762,22 @@
           "currency": {"type":["null","string"]}
         }
       },
+      "AgriculturalReport": {
+        "required": ["schemaVersion","reportType","organizationId","generatedAt","timeZone","filters","rows","totals","warnings","setup"],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {"type":"string"},
+          "reportType": {"type":"string"},
+          "organizationId": {"type":"string"},
+          "generatedAt": {"type":"string","format":"date-time"},
+          "timeZone": {"type":"string"},
+          "filters": {"$ref":"#/components/schemas/ReportFilters"},
+          "rows": {"type":"array","items":{"$ref":"#/components/schemas/ReportRow"}},
+          "totals": {"type":"array","items":{"$ref":"#/components/schemas/Indicator"}},
+          "warnings": {"type":"array","items":{"type":"string"}},
+          "setup": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/SetupProgress"}]}
+        }
+      },
       "Buyer": {
         "required": ["code","name"],
         "type": "object",
@@ -1934,6 +2038,21 @@
           "gps": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Coordinates"}]}
         }
       },
+      "Indicator": {
+        "required": ["code","value","unit","formula","sourceIds"],
+        "type": "object",
+        "properties": {
+          "code": {"type":"string"},
+          "value": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "unit": {"type":"string"},
+          "formula": {"type":"string"},
+          "sourceIds": {"type":"array","items":{"type":"string","format":"uuid"}},
+          "missing": {"type":["null","string"]},
+          "cycleId": {"type":["null","string"],"format":"uuid"},
+          "itemId": {"type":["null","string"],"format":"uuid"},
+          "category": {"type":["null","string"]}
+        }
+      },
       "InventoryItem": {
         "required": ["sku","name","type","category","unitId"],
         "type": "object",
@@ -2052,6 +2171,61 @@
         "properties": {
           "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
           "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Variety"}]}
+        }
+      },
+      "ReportFilters": {
+        "required": ["from","to","farmId","unitId","cycleId","itemId","buyerId","currency"],
+        "type": "object",
+        "properties": {
+          "from": {"type":["null","string"],"format":"date"},
+          "to": {"type":["null","string"],"format":"date"},
+          "farmId": {"type":["null","string"],"format":"uuid"},
+          "unitId": {"type":["null","string"],"format":"uuid"},
+          "cycleId": {"type":["null","string"],"format":"uuid"},
+          "itemId": {"type":["null","string"],"format":"uuid"},
+          "buyerId": {"type":["null","string"],"format":"uuid"},
+          "currency": {"type":["null","string"]}
+        }
+      },
+      "ReportRow": {
+        "required": ["source","sourceId","state"],
+        "type": "object",
+        "properties": {
+          "source": {"type":"string"},
+          "sourceId": {"type":"string","format":"uuid"},
+          "state": {"type":"string"},
+          "at": {"type":["null","string"],"format":"date-time"},
+          "actorId": {"type":["null","string"]},
+          "businessDate": {"type":["null","string"],"format":"date-time"},
+          "farmId": {"type":["null","string"],"format":"uuid"},
+          "unitId": {"type":["null","string"],"format":"uuid"},
+          "cycleId": {"type":["null","string"],"format":"uuid"},
+          "name": {"type":["null","string"]},
+          "category": {"type":["null","string"]},
+          "itemId": {"type":["null","string"],"format":"uuid"},
+          "lotId": {"type":["null","string"],"format":"uuid"},
+          "lotCode": {"type":["null","string"]},
+          "cropId": {"type":["null","string"],"format":"uuid"},
+          "referenceId": {"type":["null","string"],"format":"uuid"},
+          "lineId": {"type":["null","string"],"format":"uuid"},
+          "movementId": {"type":["null","string"],"format":"uuid"},
+          "reason": {"type":["null","string"]},
+          "measure": {"type":["null","string"]},
+          "quantity": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "marketable": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "rejected": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "waste": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "opening": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "incoming": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "outgoing": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "closing": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "currency": {"type":["null","string"]},
+          "amount": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "buyerId": {"type":["null","string"],"format":"uuid"},
+          "buyer": {"type":["null","string"]},
+          "unitPrice": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "lineDiscount": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "headerDiscount": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"}
         }
       },
       "ResourceOfBuyer": {

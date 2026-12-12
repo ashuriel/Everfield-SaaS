@@ -50,7 +50,7 @@ Móvil: barra inferior con Inicio, Finca, Registrar (bloque central), Inventario
 
 ### Recorrido de demostración (corte propuesto para el 14 de diciembre)
 
-Iniciar sesión → elegir organización → Inicio → crear finca y ciclo → registrar labor con insumo → registrar cosecha con merma (entra a inventario) → registrar venta → ver el panel con costo por unidad y margen parcial. Requiere aprobación del Product Owner.
+Iniciar sesión → elegir organización → Inicio → crear finca y ciclo → registrar labor con insumo → registrar cosecha con merma (entra a inventario) → registrar venta → ver el panel con costo por unidad comercializable y ventas por separado según permisos. Requiere aprobación del Product Owner.
 
 ### Patrones de formulario
 

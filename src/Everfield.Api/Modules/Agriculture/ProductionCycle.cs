@@ -9,8 +9,11 @@ internal sealed class ProductionCycle(Guid id, CyclePlan plan, string actor, Dat
     internal string State => Events[^1].Target;
     internal bool Editable => State is "borrador" or "planificado" or "programado";
 
-    internal void Edit(CyclePlan next)
+    internal List<(DateTimeOffset At, CyclePlan Plan)> Plans { get; } = [(at, plan)];
+
+    internal void Edit(CyclePlan next, DateTimeOffset changedAt)
     {
+        Plans.Add((changedAt, next));
         Plan = next;
         Version++;
     }
@@ -96,7 +99,7 @@ internal sealed partial class AgriculturalOperations
             data.Cycles.Add(cycle.Id, cycle);
             return TypedResults.Created($"{path}/{cycle.Id}", Response(cycle));
         }
-        cycle.Edit(plan);
+        cycle.Edit(plan, clock.GetUtcNow());
         return TypedResults.Ok(Response(cycle));
     }
 

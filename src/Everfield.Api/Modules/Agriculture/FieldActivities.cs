@@ -8,7 +8,12 @@ internal sealed record ActivityData(Guid UnitId, string Type, string Responsible
     Guid? CycleId = null, DateTimeOffset? PlannedStart = null, DateTimeOffset? PlannedEnd = null,
     DateTimeOffset? ActualStart = null, DateTimeOffset? ActualEnd = null, ActivityInput[]? Inputs = null,
     ActivityWorker[]? Workers = null, string? Notes = null, Coordinates? Gps = null);
-internal sealed record ActivityEvent(int Version, string ActorId, string State, DateTimeOffset At);
+internal sealed record ActivityEvent(int Version, string ActorId, string State, DateTimeOffset At)
+{
+    // The activity can be rescheduled. Preserve the business date and type of each revision.
+    internal DateTimeOffset? BusinessDate { get; init; }
+    internal string? WorkType { get; init; }
+}
 internal sealed record ActivityConsumption(Guid InputId, Guid MovementId, Guid ItemId, Quantity Quantity);
 internal sealed record FieldActivity(Guid Id, int Version, ActivityData Data, ActivityEvent[] History,
     ActivityConsumption[] Consumptions);
@@ -88,7 +93,10 @@ internal sealed partial class AgriculturalOperations
             Workers = draft.Workers ?? []
         };
         var next = (previous?.Version ?? 0) + 1;
-        var change = new ActivityEvent(next, access.ActorId, draft.State, clock.GetUtcNow());
+        var change = new ActivityEvent(next, access.ActorId, draft.State, clock.GetUtcNow())
+        {
+            BusinessDate = draft.ActualStart ?? draft.PlannedStart, WorkType = draft.Type
+        };
         var activity = new FieldActivity(id ?? Guid.CreateVersion7(), next, normalized,
             [.. previous?.History ?? [], change], []);
         data.Activities[activity.Id] = activity;

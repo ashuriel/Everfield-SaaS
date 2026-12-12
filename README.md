@@ -157,6 +157,39 @@ La confirmación de labores de 2.3 conserva `version` e `idempotencyKey` en el
 cuerpo. El identificador de cada opción de `activity-inputs` se envía como
 `itemId` y corresponde al saldo elegido. En ventas se envía como `balanceId`.
 
+### Probar el panel y las descargas de la sección 4
+
+1. Reinicia la API en memoria como en el paso 1 de [la tarea 3.3](#probar-la-cadena-de-cosecha-y-venta-de-la-tarea-33).
+   Usa la colección local `artifacts/Everfield-4.2.postman_collection.json` con
+   **Everfield Local** y `efDemoPassword`. Está excluida de Git. Incluye la
+   preparación de datos, así que empieza con la instancia vacía.
+2. Ejecuta los ocho grupos en orden, una iteración y cookies activas. El grupo 7
+   contrasta 100 kg producidos, 85 comercializables, 850 DOP de cargos,
+   10 DOP/kg, 150 DOP de ingresos y 80 kg disponibles. El grupo 8 cancela
+   la venta y comprueba el consumo de dos lotes antes de cerrar sesión.
+3. Para abrir los archivos, ejecuta solo los primeros siete grupos después
+   de reiniciar la API. Activa **Keep variable values** para conservar los
+   identificadores creados. Con las cookies de esa sesión, abre cada descarga del
+   grupo 7 y usa **Send and Download**. Compara con el reporte de producción
+   del mismo grupo. Al terminar ejecuta el grupo 8. PDF usa Arial en Windows
+   o macOS y DejaVu Sans o Liberation Sans en Linux.
+
+El [contrato OpenAPI](docs/openapi/agriculture.v1.json) incluye tres GET bajo
+`/api/v1/organizations/{organizationId}`. Usa `/dashboard` para el panel,
+`/reports/{reportType}` para JSON y `/reports/{reportType}/export?format=csv`
+para descargar. También se admiten `xlsx` y `pdf`. Los tipos son `cycles`,
+`production`, `inputs`, `inventory`, `costs`, `sales` e `history`.
+
+Usa `from` y `to` en formato `AAAA-MM-DD`, inclusivos en Santo Domingo.
+Por defecto se consulta desde el inicio hasta hoy. Los movimientos cuentan
+al registrarse y las anulaciones se compensan en su propio período. Filtra
+por `farmId`, `unitId` (unidad productiva) o `cycleId`. El contrato indica
+cuándo aplican `itemId`, `buyerId` y `currency`. Solo administración puede
+consultar ventas. Un encargado puede exportar datos operativos de sus fincas.
+
+Las [pruebas HTTP](tests/Everfield.Api.Tests/ReportingTests.cs) verifican los
+cierres históricos, permisos y archivos sin depender de Postman.
+
 ## Diagnosticar errores HTTP
 
 Las respuestas Problem Details incluyen `traceId`. Para un error 500, buscar

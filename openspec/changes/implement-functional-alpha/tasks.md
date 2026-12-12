@@ -100,13 +100,20 @@ los acuerdos aplicables.
 ## 4. Indicadores, reportes y exportaciones
 
 - [ ] 4.1 Xintao y DBA preparan en paralelo datos con resultados esperados. Líder acuerda fórmulas, unidades, filtros, estados y formatos con el PRD vigente.
+  - KAN-26 · FR-041 y FR-051–053 · INT-002. El PO acordó cortes históricos por evento, costos y ventas separados, costos compartidos sin prorrateo y exportación operativa para Farm Manager. Ver [criterios](specs/agricultural-reporting/spec.md) y [diseño](design.md#consultas-de-la-sección-4).
 - [ ] 4.2 Xintao y DBA validan e incorporan por migración las vistas aplicables. Líder implementa los servicios y APIs de indicadores, dashboards, reportes y exportación sobre los contratos acordados.
+  - API del líder implementada en Development con datos en memoria. El [contrato agrícola](../../../docs/openapi/agriculture.v1.json) incluye panel, ciclos, producción, insumos, inventario, costos, ventas e historial con trazabilidad. JSON, CSV, XLSX y PDF comparten filtros, permisos y totales. Margen y rendimiento por superficie quedan fuera de Alpha.
 - [ ] 4.3 Xintao y líder comparan los resultados con el cálculo de referencia y prueban filtros, permisos y equivalencia de consulta y exportación.
+  - Comprobar 100 kg producidos, 85 comercializables, 10 rechazados y 5 de merma. Con 850 DOP de costos y venta de 5 kg a 30 DOP, esperar 10 DOP/kg, ingreso de 150 DOP y saldo de 80 kg. Anular al mes siguiente y conciliar ambos cierres.
+  - Verificación local del 12 de diciembre de 2026. Las [pruebas de reportes](../../../tests/Everfield.Api.Tests/ReportingTests.cs) y [transacciones](../../../tests/Everfield.Api.Tests/TransactionTests.cs) cubren el ejemplo, cortes, permisos, descuentos, monedas, medidas y descargas. Pasaron las 63 pruebas de la suite completa. El [recorrido local](../../../README.md#probar-el-panel-y-las-descargas-de-la-sección-4) pasó 119 comprobaciones sobre 76 solicitudes con cliente HTTPS.
+  - El 12 de diciembre de 2026 el PO confirmó que pasaron las 119 comprobaciones de la colección 4.2 en Postman contra la demo local en memoria. La prueba con PostgreSQL cubrió identidad. Sigue pendiente conciliar los reportes agrícolas con los datos persistentes.
 
 | Estado | Responsable | Tarea y referencia | Acción | Verificación |
 | --- | --- | --- | --- | --- |
 | Pendiente | Eduardo · DBA | 4.1–4.2 · FR-041 | Revisar [v_resumen_economico_ciclo](../../../docs/db/sql/04_vistas_y_privilegios.sql) con costos netos por moneda, ciclo explícito y producción comercializable confirmada. | 850 DOP entre 85 kg da 10 DOP/kg. Devolver nulo con causa si faltan datos o se mezclan unidades sin conversión. |
 | Pendiente | Xintao · Backend | 4.1–4.3 · FR-041 | Preparar datos de referencia e integrar la vista validada por migración. Conciliar con el líder los [indicadores y exportaciones](specs/agricultural-reporting/spec.md). | Comparar consulta y exportación con los datos de referencia, incluidos costos sin ciclo y acceso restringido. |
+| Pendiente | Eduardo · DBA | 4.1–4.2 · FR-051–053 | Validar en [KAN-23](../../../docs/db/KAN-23_Contrato_Persistencia_Backend.md) eventos, asignaciones y saldos al corte con ámbito por finca. | Demostrar que la anulación posterior conserva el cierre anterior y que un costo común no se duplica. |
+| Pendiente | Xintao · Backend | 4.2–4.3 · FR-051–053 | Incorporar por migración las consultas temporales validadas y conciliar el [contrato](../../../docs/openapi/agriculture.v1.json) con datos aislados. | Repetir cierres, revocación y exportaciones contra PostgreSQL sin exponer ventas al encargado. |
 
 ## 5. Integración y entrega
 
