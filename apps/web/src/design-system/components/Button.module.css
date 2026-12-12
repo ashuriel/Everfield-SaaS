@@ -1,0 +1,105 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--touch-min);
+  height: var(--control-height);
+  padding: 0 var(--space-6);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-label-l-size);
+  line-height: var(--text-label-l-line);
+  font-weight: var(--text-label-l-weight);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+.primary {
+  background: var(--color-action-primary);
+  color: var(--color-text-on-action);
+}
+
+.primary:hover:not(:disabled, [aria-busy='true']),
+.primary:active:not(:disabled, [aria-busy='true']) {
+  background: var(--color-action-primary-hover);
+}
+
+.secondary {
+  background: var(--color-bg-surface);
+  border-color: var(--color-border-brand);
+  color: var(--color-text-primary);
+}
+
+.secondary:hover:not(:disabled, [aria-busy='true']) {
+  background: var(--color-bg-subtle);
+}
+
+/* Peligro de contorno, para no confundirse con la acción principal. */
+.danger {
+  background: var(--color-bg-surface);
+  border-color: var(--color-feedback-error-fg);
+  color: var(--color-feedback-error-fg);
+}
+
+.danger:hover:not(:disabled, [aria-busy='true']) {
+  background: var(--color-feedback-error-bg);
+}
+
+.text {
+  background: transparent;
+  color: var(--color-text-brand);
+  padding: 0 var(--space-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text:hover:not(:disabled, [aria-busy='true']) {
+  background: var(--color-bg-subtle);
+}
+
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled,
+.text:disabled {
+  background: var(--color-bg-muted);
+  border-color: var(--color-bg-muted);
+  color: var(--color-text-disabled);
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,1378 @@
+openapi: 3.0.3
+info:
+  title: Everfield API de operaciones agrícolas (borrador del frontend)
+  version: 0.1.0-draft
+  description: |
+    Borrador del frontend (KAN-29). Insumo para la tarea 2.2 de
+    implement-functional-alpha (APIs del líder de backend); no es el contrato
+    publicado por Backend. Si se adopta, Backend lo publica en docs/openapi.
+
+    Criterios:
+    - Todas las rutas están bajo /api/v1/organizations/{organizationId}, con
+      identificadores opacos y Problem Details, como el contrato de identidad.
+    - Rutas y propiedades en inglés y camelCase. Los valores de estados, tipos,
+      clases y unidades son los literales de las restricciones CHECK del DDL
+      (docs/db/sql/02_dominio2_*.sql, 03_dominio3_*.sql, 05_catalogos_semilla.sql).
+    - Cantidades y montos como cadenas decimales con hasta 4 decimales.
+      Fechas civiles en formato YYYY-MM-DD. Moneda DOP.
+    - Un valor que no puede calcularse es null y va acompañado de un motivo;
+      nunca se representa como 0.
+    - Las escrituras exigen X-CSRF-Token (GET /identity/csrf) e Idempotency-Key.
+      El ETag de un recurso sale de version_fila y se usa con If-Match.
+    - El actor de cada escritura lo pone el servidor desde la sesión; el cliente
+      nunca lo envía.
+    - Reglas del primer bloque (first-block-contract.md): en_cosecha se muestra
+      como «Cosecha» y cerrado como «Completado»; los permisos se evalúan por
+      finca a través de las unidades, por lo que una membresía activa puede
+      recibir 403 o 404 en una finca o ciclo concretos.
+
+    Las descripciones marcadas «Simulación» documentan la regla que aplica hoy
+    la simulación del frontend (MSW), para que Backend la confirme o la corrija.
+  x-status: draft
+  x-owner: frontend (KAN-29)
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: catalogos
+    description: Unidades de medida de la organización.
+  - name: estructura
+    description: Fincas, unidades productivas, cultivos y ciclos (primer bloque).
+  - name: operacion
+    description: Labores con insumos.
+  - name: transacciones
+    description: Cosechas, inventario, compradores y ventas.
+  - name: panel
+    description: Indicadores del panel de inicio.
+paths:
+  /organizations/{organizationId}/units-of-measure:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listUnitsOfMeasure
+      tags: [catalogos]
+      summary: Listar las unidades de medida de la organización
+      responses:
+        '200':
+          description: Unidades aprovisionadas desde estandares_medida.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UnitOfMeasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/farms:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listFarms
+      tags: [estructura]
+      summary: Listar las fincas visibles para el actor
+      description: Solo incluye las fincas dentro del ámbito de permisos del actor.
+      responses:
+        '200':
+          description: Fincas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Farm' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+    post:
+      operationId: createFarm
+      tags: [estructura]
+      summary: Registrar una finca (propuesta, sin interfaz en este corte)
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FarmCreateRequest' }
+      responses:
+        '201':
+          description: Finca creada.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Farm' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/farms/{farmId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/FarmId'
+    get:
+      operationId: getFarm
+      tags: [estructura]
+      summary: Consultar una finca
+      responses:
+        '200':
+          description: Finca.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Farm' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/farms/{farmId}/production-units:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/FarmId'
+    get:
+      operationId: listProductionUnits
+      tags: [estructura]
+      summary: Listar las unidades productivas de una finca
+      responses:
+        '200':
+          description: Unidades productivas físicas y lógicas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProductionUnit' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+    post:
+      operationId: createProductionUnit
+      tags: [estructura]
+      summary: Registrar una unidad productiva (propuesta, sin interfaz en este corte)
+      description: Si se indica un padre, debe estar en la misma finca y no puede formar un ciclo en la jerarquía.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionUnitCreateRequest' }
+      responses:
+        '201':
+          description: Unidad creada.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionUnit' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /organizations/{organizationId}/crops:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listCrops
+      tags: [estructura]
+      summary: Listar el catálogo de cultivos de la organización
+      responses:
+        '200':
+          description: Cultivos con sus variedades.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Crop' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+    post:
+      operationId: createCrop
+      tags: [estructura]
+      summary: Registrar un cultivo (propuesta, sin interfaz en este corte)
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CropCreateRequest' }
+      responses:
+        '201':
+          description: Cultivo creado.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Crop' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /organizations/{organizationId}/cycles:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listCycles
+      tags: [estructura]
+      summary: Listar los ciclos productivos
+      parameters:
+        - name: farmId
+          in: query
+          required: false
+          description: Ciclos con al menos una unidad en esta finca.
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/CycleStatus' }
+      responses:
+        '200':
+          description: Ciclos dentro del ámbito del actor.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CycleSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+    post:
+      operationId: createCycle
+      tags: [estructura]
+      summary: Crear un ciclo en borrador o planificado (propuesta, sin interfaz en este corte)
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CycleCreateRequest' }
+      responses:
+        '201':
+          description: Ciclo creado.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cycle' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /organizations/{organizationId}/cycles/{cycleId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/CycleId'
+    get:
+      operationId: getCycle
+      tags: [estructura]
+      summary: Consultar un ciclo con sus unidades, cultivos y totales
+      responses:
+        '200':
+          description: Ciclo.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cycle' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/cycles/{cycleId}/status-transitions:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/CycleId'
+    post:
+      operationId: transitionCycleStatus
+      tags: [estructura]
+      summary: Cambiar el estado de un ciclo (propuesta, sin interfaz en este corte)
+      description: |
+        Operación explícita con estado destino y motivo, según first-block-contract.md.
+        El motivo es obligatorio para suspendido, cancelado y la reapertura cerrado → activo.
+        Transiciones permitidas: las del trigger registrar_estado_ciclo del DDL.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CycleStatusTransitionRequest' }
+      responses:
+        '200':
+          description: Ciclo con el nuevo estado.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cycle' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+        '409':
+          description: Transición no permitida desde el estado actual.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /organizations/{organizationId}/field-activities:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listFieldActivities
+      tags: [operacion]
+      summary: Listar labores
+      parameters:
+        - name: cycleId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Labores, de la más reciente a la más antigua.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FieldActivity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+    post:
+      operationId: createFieldActivity
+      tags: [operacion]
+      summary: Registrar una labor con insumos
+      description: |
+        Ubicación: exactamente uno de cycleUnitId o productionUnitId
+        (unidad_ciclo_id XOR unidad_productiva_id en labores_campo).
+        Si falta la configuración inicial (FR-007) responde 409.
+        Simulación: una labor con insumos crea un movimiento «consumo» por insumo y
+        rechaza con 409 insufficient-stock si un insumo no alcanza.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FieldActivityCreateRequest' }
+      responses:
+        '201':
+          description: Labor registrada. Repetir la misma Idempotency-Key devuelve la misma labor.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldActivity' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+        '409': { $ref: '#/components/responses/InsufficientStock' }
+
+  /organizations/{organizationId}/harvests:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listHarvests
+      tags: [transacciones]
+      summary: Listar cosechas
+      parameters:
+        - name: cycleId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Cosechas, de la más reciente a la más antigua.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Harvest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+    post:
+      operationId: createHarvest
+      tags: [transacciones]
+      summary: Registrar y confirmar una cosecha con su clasificación
+      description: |
+        marketable + rejected + waste debe ser igual a produced (400 si no).
+        rejectedReason y wasteReason son obligatorios cuando su cantidad es mayor que 0.
+        Simulación: la cosecha queda confirmada y crea un movimiento «entrada_cosecha»
+        por la parte comercializable en el artículo del cultivo (tipo_origen lote_cosecha).
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HarvestCreateRequest' }
+      responses:
+        '201':
+          description: Cosecha confirmada. Repetir la misma Idempotency-Key devuelve la misma cosecha.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Harvest' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/inventory/items:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listInventoryItems
+      tags: [transacciones]
+      summary: Listar existencias de productos e insumos
+      responses:
+        '200':
+          description: Artículos con su saldo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryItem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/inventory/items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      operationId: getInventoryItem
+      tags: [transacciones]
+      summary: Consultar un artículo y su saldo
+      responses:
+        '200':
+          description: Artículo. El ETag cambia con cada movimiento del saldo.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryItem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/inventory/items/{itemId}/movements:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      operationId: listInventoryMovements
+      tags: [transacciones]
+      summary: Listar los movimientos de un artículo
+      responses:
+        '200':
+          description: Movimientos, del más reciente al más antiguo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryMovement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/buyers:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listBuyers
+      tags: [transacciones]
+      summary: Listar compradores
+      responses:
+        '200':
+          description: Compradores activos.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Buyer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+  /organizations/{organizationId}/sales:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listSales
+      tags: [transacciones]
+      summary: Listar ventas
+      responses:
+        '200':
+          description: Ventas, de la más reciente a la más antigua.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Sale' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+    post:
+      operationId: createSale
+      tags: [transacciones]
+      summary: Registrar y confirmar una venta simple
+      description: |
+        If-Match lleva el ETag del artículo vendido tal como se mostró el disponible.
+        Si el saldo cambió desde entonces, responde 412 con el disponible actual.
+        Simulación: crea un movimiento «despacho_venta» por línea (tipo_origen detalle_venta),
+        rechaza con 409 insufficient-stock si no alcanza y deduplica por Idempotency-Key.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: If-Match
+          in: header
+          required: false
+          description: ETag del artículo vendido (GET /inventory/items/{itemId}).
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleCreateRequest' }
+      responses:
+        '201':
+          description: Venta confirmada. Repetir la misma Idempotency-Key devuelve la misma venta.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sale' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+        '409': { $ref: '#/components/responses/InsufficientStock' }
+        '412': { $ref: '#/components/responses/StockChanged' }
+
+  /organizations/{organizationId}/dashboard:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: getDashboard
+      tags: [panel]
+      summary: Indicadores del panel de inicio
+      description: Cada indicador declara su fórmula, unidad, período y completitud. Un indicador incalculable es null con motivo.
+      parameters:
+        - name: farmId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Panel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ScopedNotFound' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-Everfield.Session
+    csrfCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-Everfield.Csrf
+
+  parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      description: Identificador opaco devuelto por GET /organizations.
+      schema: { type: string }
+    FarmId:
+      name: farmId
+      in: path
+      required: true
+      schema: { type: string }
+    CycleId:
+      name: cycleId
+      in: path
+      required: true
+      schema: { type: string }
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string }
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Token devuelto por GET /identity/csrf para la sesión vigente.
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID generado por el cliente para cada intento de registro y reutilizado en sus reintentos.
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag del recurso tal como se mostró.
+      schema: { type: string }
+
+  headers:
+    Location:
+      description: Ruta del recurso creado.
+      schema: { type: string }
+    ETag:
+      description: Versión del recurso (derivada de version_fila).
+      schema: { type: string }
+
+  responses:
+    Unauthorized:
+      description: La solicitud requiere una sesión vigente.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Forbidden:
+      description: El actor no tiene el permiso necesario para la acción o la finca afectada.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ScopedNotFound:
+      description: La organización o el recurso no existe o está fuera del ámbito autorizado.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    InvalidRequest:
+      description: Entrada inválida o protección CSRF no satisfecha.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: Conflicto con el estado actual (por ejemplo, código duplicado).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    InsufficientStock:
+      description: Existencias insuficientes o configuración inicial incompleta.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/InsufficientStockProblem' }
+    PreconditionFailed:
+      description: El recurso cambió desde que se leyó (If-Match no coincide).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    StockChanged:
+      description: El saldo del artículo cambió desde que se mostró el disponible.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/InsufficientStockProblem' }
+
+  schemas:
+    Decimal:
+      type: string
+      pattern: '^-?\d+(\.\d{1,4})?$'
+      description: Número decimal con hasta 4 decimales (numeric(18,4) del DDL).
+      example: '12.5000'
+
+    UnitCode:
+      type: string
+      description: estandares_medida.codigo (05_catalogos_semilla.sql).
+      enum: [m2, ha, tarea_do, kg, lb, quintal_do, l, unidad, saco]
+
+    UnitDimension:
+      type: string
+      description: estandares_medida.dimension.
+      enum: [area, masa, volumen, conteo]
+
+    Quantity:
+      type: object
+      required: [value, unit]
+      properties:
+        value: { $ref: '#/components/schemas/Decimal' }
+        unit: { $ref: '#/components/schemas/UnitCode' }
+
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { $ref: '#/components/schemas/Decimal' }
+        currency:
+          type: string
+          enum: [DOP]
+
+    GeoPoint:
+      type: object
+      required: [latitude, longitude]
+      description: Si se informa, se exigen las dos coordenadas.
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+
+    UnitOfMeasure:
+      type: object
+      required: [code, name, dimension]
+      properties:
+        code: { $ref: '#/components/schemas/UnitCode' }
+        name: { type: string }
+        dimension: { $ref: '#/components/schemas/UnitDimension' }
+
+    Farm:
+      type: object
+      required: [id, name, locality, responsibleUserId, area, location, active, productionUnitCount, activeCycleCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        locality: { type: string }
+        responsibleUserId: { type: string }
+        area:
+          nullable: true
+          type: object
+          description: Superficie aproximada (fincas.valor_area y unidad_area_id); null si no se registró.
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
+        location:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/GeoPoint'
+        active: { type: boolean }
+        productionUnitCount: { type: integer, minimum: 0 }
+        activeCycleCount: { type: integer, minimum: 0 }
+
+    FarmCreateRequest:
+      type: object
+      required: [name, locality, responsibleUserId]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        locality: { type: string, minLength: 1, maxLength: 200 }
+        responsibleUserId:
+          type: string
+          description: Persona con membresía activa en la organización.
+        area:
+          description: Si se informa superficie, se exige su unidad de área.
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
+        location: { $ref: '#/components/schemas/GeoPoint' }
+
+    ProductionUnitClass:
+      type: string
+      description: unidades_productivas.clase_unidad.
+      enum: [fisica, logica]
+
+    ProductionUnit:
+      type: object
+      required: [id, farmId, parentUnitId, code, name, unitClass, unitType, area, active, activeCycleCount]
+      properties:
+        id: { type: string }
+        farmId: { type: string }
+        parentUnitId: { type: string, nullable: true }
+        code:
+          type: string
+          pattern: '^[a-z0-9_]+$'
+        name: { type: string }
+        unitClass: { $ref: '#/components/schemas/ProductionUnitClass' }
+        unitType:
+          type: string
+          description: unidades_productivas.tipo_unidad (texto libre; por ejemplo parcela, lote, sector, vivero).
+        area:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
+        active: { type: boolean }
+        activeCycleCount: { type: integer, minimum: 0 }
+
+    ProductionUnitCreateRequest:
+      type: object
+      required: [code, name, unitClass, unitType]
+      properties:
+        code:
+          type: string
+          pattern: '^[a-z0-9_]+$'
+        name: { type: string, minLength: 1 }
+        unitClass: { $ref: '#/components/schemas/ProductionUnitClass' }
+        unitType: { type: string, minLength: 1 }
+        parentUnitId: { type: string }
+        area: { $ref: '#/components/schemas/Quantity' }
+
+    CropVariety:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+
+    Crop:
+      type: object
+      required: [id, code, name, scientificName, productionUnit, active, varieties]
+      properties:
+        id: { type: string }
+        code:
+          type: string
+          pattern: '^[a-z0-9_]+$'
+        name: { type: string }
+        scientificName: { type: string, nullable: true }
+        productionUnit: { $ref: '#/components/schemas/UnitCode' }
+        active: { type: boolean }
+        varieties:
+          type: array
+          items: { $ref: '#/components/schemas/CropVariety' }
+
+    CropCreateRequest:
+      type: object
+      required: [code, name, productionUnit]
+      properties:
+        code:
+          type: string
+          pattern: '^[a-z0-9_]+$'
+        name: { type: string, minLength: 1 }
+        scientificName: { type: string }
+        productionUnit: { $ref: '#/components/schemas/UnitCode' }
+
+    CycleStatus:
+      type: string
+      description: |
+        ciclos_produccion.estado. Etiquetas del primer bloque: en_cosecha = «Cosecha»,
+        cerrado = «Completado»; cosechado es el estado previo al cierre.
+      enum: [borrador, planificado, programado, activo, en_cosecha, cosechado, suspendido, cerrado, archivado, cancelado]
+
+    CycleCropRef:
+      type: object
+      required: [cropId, cropName]
+      properties:
+        cropId: { type: string }
+        cropName: { type: string }
+
+    CycleSummary:
+      type: object
+      required: [id, code, name, status, plannedStartDate, plannedEndDate, farmIds, crops, unitCount]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/CycleStatus' }
+        plannedStartDate: { type: string, format: date, nullable: true }
+        plannedEndDate: { type: string, format: date, nullable: true }
+        farmIds:
+          type: array
+          description: Fincas obtenidas a través de las unidades del ciclo.
+          items: { type: string }
+        crops:
+          type: array
+          items: { $ref: '#/components/schemas/CycleCropRef' }
+        unitCount: { type: integer, minimum: 0 }
+
+    CycleUnitCrop:
+      type: object
+      required: [cycleUnitCropId, cropId, cropName, varietyId, varietyName, allocatedArea, allocatedFraction, establishmentDate, expectedHarvestDate]
+      description: cultivos_unidad_ciclo.
+      properties:
+        cycleUnitCropId: { type: string }
+        cropId: { type: string }
+        cropName: { type: string }
+        varietyId: { type: string, nullable: true }
+        varietyName: { type: string, nullable: true }
+        allocatedArea:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
+        allocatedFraction:
+          nullable: true
+          type: string
+          description: Proporción de la unidad (0 < f ≤ 1).
+          allOf:
+            - $ref: '#/components/schemas/Decimal'
+        establishmentDate: { type: string, format: date, nullable: true }
+        expectedHarvestDate: { type: string, format: date, nullable: true }
+
+    CycleUnit:
+      type: object
+      required: [cycleUnitId, productionUnitId, productionUnitName, unitClass, farmId, farmName, crops]
+      description: unidades_ciclo.
+      properties:
+        cycleUnitId: { type: string }
+        productionUnitId: { type: string }
+        productionUnitName: { type: string }
+        unitClass: { $ref: '#/components/schemas/ProductionUnitClass' }
+        farmId: { type: string }
+        farmName: { type: string }
+        crops:
+          type: array
+          items: { $ref: '#/components/schemas/CycleUnitCrop' }
+
+    CycleTotals:
+      type: object
+      required: [harvested, costs, income, harvestCount, activityCount]
+      properties:
+        harvested:
+          nullable: true
+          type: object
+          description: Total cosechado confirmado; null si no hay cosechas.
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
+        costs:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Money'
+        income:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Money'
+        harvestCount: { type: integer, minimum: 0 }
+        activityCount: { type: integer, minimum: 0 }
+
+    Cycle:
+      type: object
+      required: [id, code, name, status, statusReason, plannedStartDate, plannedEndDate, notes, version, units, totals]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/CycleStatus' }
+        statusReason: { type: string, nullable: true }
+        plannedStartDate: { type: string, format: date, nullable: true }
+        plannedEndDate: { type: string, format: date, nullable: true }
+        notes: { type: string, nullable: true }
+        version: { type: integer, minimum: 1, description: version_fila }
+        units:
+          type: array
+          items: { $ref: '#/components/schemas/CycleUnit' }
+        totals: { $ref: '#/components/schemas/CycleTotals' }
+
+    CycleCreateRequest:
+      type: object
+      required: [code, name, units]
+      properties:
+        code:
+          type: string
+          pattern: '^[a-z0-9_]+$'
+        name: { type: string, minLength: 1 }
+        status:
+          type: string
+          enum: [borrador, planificado]
+          default: planificado
+        plannedStartDate: { type: string, format: date }
+        plannedEndDate: { type: string, format: date }
+        notes: { type: string }
+        units:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [productionUnitId, crops]
+            properties:
+              productionUnitId: { type: string }
+              crops:
+                type: array
+                items:
+                  type: object
+                  required: [cropId]
+                  properties:
+                    cropId: { type: string }
+                    varietyId: { type: string }
+                    allocatedArea: { $ref: '#/components/schemas/Quantity' }
+                    allocatedFraction: { $ref: '#/components/schemas/Decimal' }
+
+    CycleStatusTransitionRequest:
+      type: object
+      required: [targetStatus]
+      properties:
+        targetStatus: { $ref: '#/components/schemas/CycleStatus' }
+        reason:
+          type: string
+          minLength: 1
+          description: Obligatorio para suspendido, cancelado y cerrado → activo.
+
+    FieldActivityType:
+      type: string
+      description: labores_campo.tipo_labor.
+      enum: [siembra, riego, fertilizacion, proteccion_cultivo, inspeccion, mantenimiento, cosecha, general]
+
+    FieldActivityStatus:
+      type: string
+      description: labores_campo.estado.
+      enum: [planificado, en_progreso, completado, confirmado, cancelado]
+
+    ActivityInput:
+      type: object
+      required: [itemId, itemName, quantity]
+      description: insumos_labor.
+      properties:
+        itemId: { type: string }
+        itemName: { type: string }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+
+    FieldActivity:
+      type: object
+      required: [id, activityType, status, cycleId, cycleUnitId, productionUnitId, performedOn, responsibleUserId, notes, inputs, createdAt]
+      properties:
+        id: { type: string }
+        activityType: { $ref: '#/components/schemas/FieldActivityType' }
+        status: { $ref: '#/components/schemas/FieldActivityStatus' }
+        cycleId: { type: string, nullable: true }
+        cycleUnitId: { type: string, nullable: true }
+        productionUnitId: { type: string, nullable: true }
+        performedOn: { type: string, format: date }
+        responsibleUserId: { type: string }
+        notes: { type: string, nullable: true }
+        inputs:
+          type: array
+          items: { $ref: '#/components/schemas/ActivityInput' }
+        createdAt: { type: string, format: date-time }
+
+    FieldActivityCreateRequest:
+      type: object
+      required: [activityType, performedOn, inputs]
+      properties:
+        activityType: { $ref: '#/components/schemas/FieldActivityType' }
+        cycleUnitId:
+          type: string
+          description: Exactamente uno de cycleUnitId o productionUnitId.
+        productionUnitId: { type: string }
+        performedOn: { type: string, format: date }
+        responsibleUserId:
+          type: string
+          description: Si se omite, el responsable es el actor de la sesión.
+        status:
+          type: string
+          enum: [completado, confirmado]
+          default: completado
+        notes: { type: string }
+        inputs:
+          type: array
+          items:
+            type: object
+            required: [itemId, quantity, unit]
+            properties:
+              itemId: { type: string }
+              quantity: { $ref: '#/components/schemas/Decimal' }
+              unit: { $ref: '#/components/schemas/UnitCode' }
+
+    HarvestType:
+      type: string
+      description: cosechas.tipo_cosecha.
+      enum: [parcial, final]
+
+    HarvestStatus:
+      type: string
+      description: cosechas.estado.
+      enum: [borrador, pendiente_aprobacion, confirmado, anulado]
+
+    Harvest:
+      type: object
+      required: [id, cycleId, cycleUnitId, harvestType, status, harvestedOn, produced, marketable, rejected, waste, rejectedReason, wasteReason, inventoryItemId, inventoryMovementId, createdAt]
+      properties:
+        id: { type: string }
+        cycleId: { type: string }
+        cycleUnitId: { type: string }
+        harvestType: { $ref: '#/components/schemas/HarvestType' }
+        status: { $ref: '#/components/schemas/HarvestStatus' }
+        harvestedOn: { type: string, format: date }
+        produced: { $ref: '#/components/schemas/Quantity' }
+        marketable: { $ref: '#/components/schemas/Decimal' }
+        rejected: { $ref: '#/components/schemas/Decimal' }
+        waste: { $ref: '#/components/schemas/Decimal' }
+        rejectedReason: { type: string, nullable: true }
+        wasteReason: { type: string, nullable: true }
+        inventoryItemId: { type: string, nullable: true }
+        inventoryMovementId:
+          type: string
+          nullable: true
+          description: Movimiento «entrada_cosecha» generado al confirmar.
+        createdAt: { type: string, format: date-time }
+
+    HarvestCreateRequest:
+      type: object
+      required: [cycleUnitId, harvestType, harvestedOn, unit, produced, marketable, rejected, waste]
+      properties:
+        cycleUnitId: { type: string }
+        harvestType: { $ref: '#/components/schemas/HarvestType' }
+        harvestedOn: { type: string, format: date }
+        unit: { $ref: '#/components/schemas/UnitCode' }
+        produced: { $ref: '#/components/schemas/Decimal' }
+        marketable: { $ref: '#/components/schemas/Decimal' }
+        rejected: { $ref: '#/components/schemas/Decimal' }
+        waste: { $ref: '#/components/schemas/Decimal' }
+        rejectedReason: { type: string }
+        wasteReason: { type: string }
+
+    InventoryItemType:
+      type: string
+      description: articulos_catalogo.tipo_articulo.
+      enum: [insumo, producto_agricola, doble_proposito]
+
+    InventoryItem:
+      type: object
+      required: [id, sku, name, itemType, unit, onHand, cropId, version]
+      properties:
+        id: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        itemType: { $ref: '#/components/schemas/InventoryItemType' }
+        unit: { $ref: '#/components/schemas/UnitCode' }
+        onHand:
+          nullable: true
+          type: string
+          description: Saldo disponible (saldos_inventario); null si no hay saldo registrado.
+          allOf:
+            - $ref: '#/components/schemas/Decimal'
+        cropId: { type: string, nullable: true }
+        version: { type: integer, minimum: 1 }
+
+    InventoryMovementType:
+      type: string
+      description: movimientos_inventario.tipo_movimiento.
+      enum: [entrada, entrada_cosecha, consumo, despacho_venta, merma, ajuste_entrada, ajuste_salida, transferencia_entrada, transferencia_salida, devolucion_entrada, devolucion_salida, reversion]
+
+    InventorySourceType:
+      type: string
+      description: movimientos_inventario.tipo_origen.
+      enum: [lote_cosecha, labor_campo, detalle_venta, recepcion_compra, conteo_inventario, transferencia, devolucion, ajuste_manual, reversion]
+
+    InventoryMovement:
+      type: object
+      required: [id, itemId, movementType, quantity, unit, balanceAfter, occurredAt, actorUserId, actorName, reason, sourceType, sourceId]
+      properties:
+        id: { type: string }
+        itemId: { type: string }
+        movementType: { $ref: '#/components/schemas/InventoryMovementType' }
+        quantity:
+          description: Cantidad positiva; el signo lo da el tipo de movimiento.
+          allOf:
+            - $ref: '#/components/schemas/Decimal'
+        unit: { $ref: '#/components/schemas/UnitCode' }
+        balanceAfter: { $ref: '#/components/schemas/Decimal' }
+        occurredAt: { type: string, format: date-time }
+        actorUserId: { type: string }
+        actorName: { type: string, nullable: true }
+        reason: { type: string, nullable: true }
+        sourceType: { $ref: '#/components/schemas/InventorySourceType' }
+        sourceId: { type: string, nullable: true }
+
+    BuyerType:
+      type: string
+      description: compradores.tipo_comprador.
+      enum: [individual, mayorista, minorista, cooperativa, agroindustria, exportador, otro]
+
+    BuyerIdentificationType:
+      type: string
+      description: compradores.tipo_identificacion_operativa.
+      enum: [cedula, rnc, pasaporte, codigo_interno, otro]
+
+    Buyer:
+      type: object
+      required: [id, code, name, buyerType, identificationType, contactName, phone]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        buyerType: { $ref: '#/components/schemas/BuyerType' }
+        identificationType:
+          nullable: true
+          type: string
+          allOf:
+            - $ref: '#/components/schemas/BuyerIdentificationType'
+        contactName: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+
+    SaleStatus:
+      type: string
+      description: ventas.estado.
+      enum: [borrador, confirmado, cancelado]
+
+    SaleDocumentClass:
+      type: string
+      description: ventas.clasificacion_documento. Comprobante interno, no es factura fiscal.
+      enum: [interno_no_fiscal]
+
+    SaleLine:
+      type: object
+      required: [itemId, itemName, quantity, unit, unitPrice, lineTotal, inventoryMovementId]
+      description: detalles_venta.
+      properties:
+        itemId: { type: string }
+        itemName: { type: string }
+        quantity: { $ref: '#/components/schemas/Decimal' }
+        unit: { $ref: '#/components/schemas/UnitCode' }
+        unitPrice: { $ref: '#/components/schemas/Decimal' }
+        lineTotal: { $ref: '#/components/schemas/Decimal' }
+        inventoryMovementId: { type: string, nullable: true }
+
+    Sale:
+      type: object
+      required: [id, code, status, documentClass, soldOn, buyerId, buyerName, lines, total, createdAt]
+      properties:
+        id: { type: string }
+        code: { type: string, description: ventas.codigo_referencia_interna }
+        status: { $ref: '#/components/schemas/SaleStatus' }
+        documentClass: { $ref: '#/components/schemas/SaleDocumentClass' }
+        soldOn: { type: string, format: date }
+        buyerId: { type: string }
+        buyerName: { type: string }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SaleLine' }
+        total: { $ref: '#/components/schemas/Money' }
+        createdAt: { type: string, format: date-time }
+
+    SaleCreateRequest:
+      type: object
+      required: [buyerId, soldOn, lines]
+      properties:
+        buyerId: { type: string }
+        soldOn: { type: string, format: date }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [itemId, quantity, unitPrice]
+            properties:
+              itemId: { type: string }
+              quantity: { $ref: '#/components/schemas/Decimal' }
+              unitPrice: { $ref: '#/components/schemas/Decimal' }
+
+    IndicatorKey:
+      type: string
+      enum: [production, onHand, costs, income, costPerUnit, partialMargin]
+
+    IndicatorCompleteness:
+      type: string
+      description: complete (todos los datos), partial (faltan datos, la cifra es provisional) o insufficient (no se puede calcular).
+      enum: [complete, partial, insufficient]
+
+    Indicator:
+      type: object
+      required: [key, value, unit, formula, completeness, missingReason, missing]
+      properties:
+        key: { $ref: '#/components/schemas/IndicatorKey' }
+        value:
+          nullable: true
+          type: string
+          description: null cuando completeness es insufficient. Nunca 0 para un dato faltante.
+          allOf:
+            - $ref: '#/components/schemas/Decimal'
+        unit:
+          type: string
+          description: Código de unidad del DDL o DOP para montos.
+        formula:
+          type: string
+          nullable: true
+          description: Fórmula legible con los valores usados, por ejemplo "14880 ÷ 12".
+        completeness: { $ref: '#/components/schemas/IndicatorCompleteness' }
+        missingReason:
+          type: string
+          nullable: true
+          description: Motivo legible cuando el valor es null o parcial.
+        missing:
+          type: array
+          description: Datos que faltan (por ejemplo harvest, sale, cost).
+          items: { type: string }
+
+    Dashboard:
+      type: object
+      required: [periodStart, periodEnd, activeCycle, indicators]
+      properties:
+        periodStart: { type: string, format: date, nullable: true }
+        periodEnd: { type: string, format: date }
+        activeCycle:
+          nullable: true
+          type: object
+          required: [id, name, status, plannedStartDate]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            status: { $ref: '#/components/schemas/CycleStatus' }
+            plannedStartDate: { type: string, format: date, nullable: true }
+        indicators:
+          type: array
+          items: { $ref: '#/components/schemas/Indicator' }
+
+    ProblemDetails:
+      type: object
+      required: [status, traceId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        traceId: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    InsufficientStockProblem:
+      description: Problem Details de tipo https://everfield.app/problems/insufficient-stock (o stock-changed para 412) con el disponible actual.
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          properties:
+            itemId: { type: string }
+            available: { $ref: '#/components/schemas/Decimal' }
+            unit: { $ref: '#/components/schemas/UnitCode' }

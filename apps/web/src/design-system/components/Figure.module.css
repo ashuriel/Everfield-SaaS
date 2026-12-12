@@ -1,0 +1,83 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 2px solid var(--color-border-strong);
+}
+
+.label {
+  font-size: var(--text-eyebrow-size);
+  line-height: var(--text-eyebrow-line);
+  font-weight: var(--text-eyebrow-weight);
+  letter-spacing: var(--text-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.qualifier {
+  color: var(--color-feedback-warning-fg);
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.l .value {
+  font-size: var(--text-numeric-l-size);
+  line-height: var(--text-numeric-l-line);
+  font-weight: var(--text-numeric-l-weight);
+  letter-spacing: var(--text-numeric-l-tracking);
+}
+
+.m .value {
+  font-size: var(--text-numeric-m-size);
+  line-height: var(--text-numeric-m-line);
+  font-weight: var(--text-numeric-m-weight);
+}
+
+.formula {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.missing {
+  display: flex;
+  flex-direction: column;
+}
+
+.missingTitle {
+  font-size: var(--text-label-l-size);
+  line-height: var(--text-label-l-line);
+  font-weight: var(--text-label-l-weight);
+  color: var(--color-text-primary);
+}
+
+.missingReason {
+  font-size: var(--text-body-s-size);
+  line-height: var(--text-body-s-line);
+  color: var(--color-text-secondary);
+}
+
+/* Banda vaina: cifra en estandarte y etiqueta en vaina clara. */
+.onDark {
+  border-top-color: var(--color-text-on-dark-muted);
+}
+
+.onDark .label,
+.onDark .formula,
+.onDark .missingReason {
+  color: var(--color-text-on-dark-muted);
+}
+
+.onDark .value {
+  color: var(--color-chart-highlight);
+}
+
+.onDark .missingTitle,
+.onDark .qualifier {
+  color: var(--color-text-inverse);
+}

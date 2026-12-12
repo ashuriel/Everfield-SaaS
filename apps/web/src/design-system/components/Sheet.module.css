@@ -1,0 +1,71 @@
+.sheet {
+  /* Hoja inferior (móvil) */
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+}
+
+.sheet::backdrop {
+  background: rgb(42 28 20 / 0.45);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-6);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--text-h2-size);
+  line-height: var(--text-h2-line);
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--color-bg-subtle);
+}
+
+.content {
+  overflow-y: auto;
+}
+
+/* Panel lateral (escritorio, ≥ 1024 px) */
+@media (min-width: 64rem) {
+  .sheet {
+    margin: 0 0 0 auto;
+    width: 26rem;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .panel {
+    padding: var(--space-6);
+  }
+}

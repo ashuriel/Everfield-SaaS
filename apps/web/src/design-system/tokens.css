@@ -1,0 +1,117 @@
+/*
+ * Tokens de Everfield: modo "Vaina (B)" de la colección Color del Figma
+ * "Everfield · Diseño MVP (Functional Alpha)" (jCmHY5sdyuOpdYUwGbAsHl).
+ * Los nombres son la sintaxis web de las variables de Figma. Los componentes
+ * solo usan estas variables para color y tipografía (spec web-design-system).
+ * Ver la tabla de contrastes en openspec/changes/establish-frontend-foundation/design.md (D2).
+ */
+:root {
+  /* Fondos */
+  --color-bg-app: #fffdf9; /* papel */
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f6efe6; /* crema */
+  --color-bg-muted: #ece2d4;
+  --color-bg-dark: #3a2417; /* vaina */
+  --color-bg-brand-strong: #3a2417;
+
+  /* Texto */
+  --color-text-primary: #2a1c14; /* tinta */
+  --color-text-secondary: #5a4a40;
+  --color-text-brand: #6b4226;
+  --color-text-accent: #a92d18;
+  --color-text-disabled: #7d6d62;
+  --color-text-inverse: #ffffff;
+  --color-text-on-action: #ffffff;
+  --color-text-on-dark-muted: #ebd9c7; /* vaina clara */
+
+  /* Bordes y foco */
+  --color-border-default: #e9dfd2; /* solo separadores decorativos (1.3:1) */
+  --color-border-strong: #d6c8b6;
+  --color-border-input: #7a6a5e; /* 5.1:1 sobre papel */
+  --color-border-brand: #3a2417;
+  --color-focus-ring: #3a2417;
+
+  /* Acción */
+  --color-action-primary: #c9361e; /* flamboyán */
+  --color-action-primary-hover: #a92d18;
+
+  /* Estados (siempre acompañados de ícono y texto) */
+  --color-feedback-error-fg: #a61b1b;
+  --color-feedback-error-bg: #fbe9e7;
+  --color-feedback-success-fg: #3f6a1f;
+  --color-feedback-success-bg: #e9f0df;
+  --color-feedback-warning-fg: #7a4a05;
+  --color-feedback-warning-bg: #fdf3dc;
+  --color-feedback-info-fg: #5a3a22;
+  --color-feedback-info-bg: #f6efe6;
+
+  /* Gráficos y cifras destacadas (nunca como texto sobre papel o crema) */
+  --color-chart-1: #3a2417;
+  --color-chart-2: #7a9e4f; /* hoja */
+  --color-chart-3: #f2c14e;
+  --color-chart-4: #c9361e;
+  --color-chart-5: #8a5a33;
+  --color-chart-highlight: #f2c14e; /* estandarte, solo sobre vaina */
+
+  /* Espaciado y radios (space-3, space-4, radius-md y radius-xl salen de Figma) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 999px;
+
+  /* Tamaños */
+  --control-height: 56px;
+  --touch-min: 48px;
+  --layout-max: 1200px;
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
+
+  /* Tipografía */
+  --font-heading: 'Montserrat', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  --text-h1-size: 28px;
+  --text-h1-line: 34px;
+  --text-h1-weight: 700;
+  --text-h1-tracking: -0.5px;
+  --text-h2-size: 22px;
+  --text-h2-line: 28px;
+  --text-h2-weight: 600;
+  --text-h3-size: 19px;
+  --text-h3-line: 26px;
+  --text-h3-weight: 600;
+  --text-body-m-size: 17px;
+  --text-body-m-line: 26px;
+  --text-body-s-size: 15px;
+  --text-body-s-line: 22px;
+  --text-label-l-size: 17px;
+  --text-label-l-line: 22px;
+  --text-label-l-weight: 600;
+  --text-label-m-size: 15px;
+  --text-label-m-line: 20px;
+  --text-label-m-weight: 500;
+  --text-caption-size: 14px;
+  --text-caption-line: 20px;
+  --text-eyebrow-size: 13px;
+  --text-eyebrow-line: 18px;
+  --text-eyebrow-weight: 600;
+  --text-eyebrow-tracking: 0.04em;
+  --text-numeric-l-size: 30px;
+  --text-numeric-l-line: 36px;
+  --text-numeric-l-weight: 700;
+  --text-numeric-l-tracking: -1px;
+  --text-numeric-m-size: 20px;
+  --text-numeric-m-line: 26px;
+  --text-numeric-m-weight: 600;
+
+  /* Punto de corte de escritorio: @media (min-width: 64rem) = 1024 px */
+}

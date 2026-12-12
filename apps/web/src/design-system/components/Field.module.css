@@ -1,0 +1,103 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--text-label-l-size);
+  line-height: var(--text-label-l-line);
+  font-weight: var(--text-label-l-weight);
+  color: var(--color-text-primary);
+}
+
+.required {
+  color: var(--color-feedback-error-fg);
+}
+
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input {
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 2px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-body-m-size);
+  line-height: var(--text-body-m-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.input:disabled {
+  background: var(--color-bg-muted);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.field[data-invalid='true'] .input {
+  border-color: var(--color-feedback-error-fg);
+}
+
+.withUnit {
+  padding-right: calc(var(--space-4) + 5.5em);
+}
+
+.unit {
+  position: absolute;
+  right: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-m-size);
+  pointer-events: none;
+}
+
+.select {
+  appearance: none;
+  padding-right: calc(var(--space-4) + 28px);
+  cursor: pointer;
+}
+
+.chevron {
+  position: absolute;
+  right: var(--space-4);
+  display: flex;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.error {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  color: var(--color-feedback-error-fg);
+  font-size: var(--text-body-s-size);
+  line-height: var(--text-body-s-line);
+  font-weight: 500;
+}
+
+.error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.hint {
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-s-size);
+  line-height: var(--text-body-s-line);
+}

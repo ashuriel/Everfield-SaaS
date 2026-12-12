@@ -1,0 +1,6 @@
+# Reglas de Redocly para el contrato borrador de apps/web/contracts.
+extends:
+  - recommended
+rules:
+  # API interna de Everfield, sin licencia pública.
+  info-license: off
