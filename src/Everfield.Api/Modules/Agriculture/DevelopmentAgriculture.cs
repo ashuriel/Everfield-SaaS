@@ -30,13 +30,25 @@ internal sealed class DevelopmentAgriculture : IAgriculturalSession
             if (member.Role is not ("admin" or "farm_manager"))
                 return TypedResults.Problem(statusCode: 403);
             if (!tenants.TryGetValue(organizationId, out var data))
-                tenants[organizationId] = data = new AgriculturalData(StandardMeasures());
+                tenants[organizationId] = data = CreateTenant();
             var access = new AgriculturalAccess(actor, member.Role == "admin",
                 data.Grants.GetValueOrDefault(member.Id)?.Farms ?? [],
                 userId => organization.ActiveMembership(userId) is not null,
                 id => organization.Memberships.GetValueOrDefault(id) is { Active: true, Role: "farm_manager" });
             return action(new AgriculturalOperations(data, access, clock));
         }));
+
+    private static AgriculturalData CreateTenant()
+    {
+        var measures = StandardMeasures();
+        Guid Measure(string code) => measures.Single(m => m.Code == code).Id;
+        return new AgriculturalData(measures, () =>
+        [
+            new(Guid.CreateVersion7(), "Abono de prueba", Measure("kg"), 100m),
+            new(Guid.CreateVersion7(), "Agua de prueba", Measure("l"), 500m),
+            new(Guid.CreateVersion7(), "Bandeja de prueba", Measure("unidad"), 20m)
+        ]);
+    }
 
     // KAN-23. Each organization owns its own copies, including the Dominican units.
     private static Measurement[] StandardMeasures() =>

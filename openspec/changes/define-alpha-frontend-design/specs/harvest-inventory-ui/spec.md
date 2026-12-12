@@ -8,31 +8,43 @@ Registrar cada cosecha con su clasificación y merma, y ver cómo entra al inven
 
 ### Requirement: Registro de cosecha
 
-La interfaz SHALL permitir registrar una cosecha parcial o final por ciclo o unidad, con cantidad, unidad, fecha y responsable.
+La interfaz SHALL pedir el ciclo y una unidad productiva vinculada, mostrar la finca deducida y solicitar el cultivo en policultivo. Para cada cosecha parcial o final SHALL registrar cantidad, unidad de medida, fecha y responsable.
+
+#### Scenario: Unidad con policultivo
+- **WHEN** la unidad seleccionada tiene varios cultivos en ese ciclo
+- **THEN** la interfaz ofrece solo los cultivos asignados a esa unidad en el ciclo y exige elegir uno
 
 #### Scenario: Cosecha parcial
 - **WHEN** la persona registra una cosecha parcial
 - **THEN** el ciclo sigue activo o en cosecha y la producción acumulada se actualiza sin cerrarlo
 
+#### Scenario: Cosecha final
+- **WHEN** la persona confirma la cosecha final
+- **THEN** se actualiza la producción y el paso a «Cosechado» permanece como acción separada para quien tenga permiso y una transición válida
+
 ### Requirement: Clasificación y merma
 
-La interfaz SHALL pedir la separación entre comercializable, rechazada y merma, SHALL exigir un motivo para la merma y la parte rechazada, y SHALL verificar que la suma coincida con lo producido.
+La interfaz SHALL pedir la separación entre comercializable, rechazada y merma, SHALL exigir causa y disposición para la merma y la parte rechazada, y SHALL verificar que la suma coincida con lo producido.
 
 #### Scenario: La suma no coincide
 - **WHEN** comercializable, rechazada y merma no suman lo producido
 - **THEN** la interfaz muestra la diferencia en rojo con texto y no permite confirmar hasta corregirla
 
-#### Scenario: Merma sin motivo
-- **WHEN** hay merma pero no motivo
-- **THEN** el campo motivo queda marcado como obligatorio
+#### Scenario: Merma o rechazo sin justificar
+- **WHEN** hay merma o rechazo y falta la causa o la disposición
+- **THEN** la interfaz señala el campo pendiente e impide confirmar hasta completarlo
 
 ### Requirement: Entrada a inventario trazable
 
-La interfaz SHALL mostrar, al confirmar una cosecha, la entrada de inventario generada con enlace a la cosecha de origen, y MUST NOT crear una segunda entrada al editar la cosecha.
+La interfaz SHALL mostrar las entradas generadas por los lotes con cantidad comercializable positiva y su vínculo a la cosecha de origen, y MUST NOT crear una segunda entrada al editar la cosecha.
 
 #### Scenario: Confirmación de cosecha
-- **WHEN** la persona confirma una cosecha
+- **WHEN** la persona confirma una cosecha con un lote comercializable
 - **THEN** la interfaz muestra "Entró al inventario" con la cantidad comercializable y un enlace al movimiento
+
+#### Scenario: Cosecha sin entrada de inventario
+- **WHEN** se confirma una cosecha sin cantidad comercializable
+- **THEN** la interfaz confirma el registro y explica que no entró producto al inventario
 
 #### Scenario: Edición de una cosecha confirmada
 - **WHEN** la persona corrige la cantidad de una cosecha confirmada

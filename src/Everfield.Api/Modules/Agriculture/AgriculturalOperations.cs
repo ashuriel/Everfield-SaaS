@@ -1,7 +1,7 @@
 namespace Everfield.Api.Modules.Agriculture;
 
 // All lookups below are local to one authorized organization.
-internal sealed class AgriculturalData(Measurement[] measurements)
+internal sealed class AgriculturalData(Measurement[] measurements, Func<ActivitySupply[]> initialSupplies)
 {
     internal Measurement[] Measurements { get; } = measurements;
     internal Dictionary<Guid, Resource<Farm>> Farms { get; } = [];
@@ -9,6 +9,13 @@ internal sealed class AgriculturalData(Measurement[] measurements)
     internal Dictionary<Guid, Resource<Crop>> Crops { get; } = [];
     internal Dictionary<Guid, (Guid CropId, Resource<Variety> Variety)> Varieties { get; } = [];
     internal Dictionary<Guid, ProductionCycle> Cycles { get; } = [];
+    internal Dictionary<Guid, FieldActivity> Activities { get; } = [];
+    internal Dictionary<Guid, FieldIncident> Incidents { get; } = [];
+    internal Dictionary<Guid, StoredEvidence> Evidence { get; } = [];
+    internal Dictionary<Guid, ConfirmationReceipt> Confirmations { get; } = [];
+    internal Dictionary<Guid, ActivitySupply[]> FarmSupplies { get; } = [];
+
+    internal void AddFarmSupplies(Guid farmId) => FarmSupplies.Add(farmId, initialSupplies());
     internal Dictionary<string, FarmScopes> Grants { get; } = [];
     internal List<ScopeChange> ScopeChanges { get; } = [];
 }
@@ -54,15 +61,17 @@ internal sealed partial class AgriculturalOperations(AgriculturalData data, Agri
     private static IResult Saved<T>(string path, Resource<T> row) =>
         row.Version == 1 ? TypedResults.Created($"{path}/{row.Id}", row) : TypedResults.Ok(row);
 
-    internal IResult Setup()
+    internal IResult Setup() => TypedResults.Ok(GetSetupProgress());
+
+    private SetupProgress GetSetupProgress()
     {
         var farms = data.Farms.Values.Where(f => f.Data.Active && access.CanAccess(f.Id)).Select(f => f.Id).ToHashSet();
         List<string> missing = [];
         if (farms.Count == 0) missing.Add("farm");
         if (!data.Units.Values.Any(u => farms.Contains(u.FarmId) && u.Unit.Data.Active)) missing.Add("productionUnit");
         if (!data.Crops.Values.Any(c => c.Data.Active)) missing.Add("crop");
-        return TypedResults.Ok(new SetupProgress(missing.Count == 0 ? "completado" : "borrador",
-            missing.ToArray(), missing.Count == 0));
+        return new SetupProgress(missing.Count == 0 ? "completado" : "borrador",
+            missing.ToArray(), missing.Count == 0);
     }
 
     internal IResult Measurements() => TypedResults.Ok(data.Measurements);
@@ -82,6 +91,7 @@ internal sealed partial class AgriculturalOperations(AgriculturalData data, Agri
         if (Location(farm.Area, farm.Gps) is { } error) return error;
         var row = new Resource<Farm>(id ?? Guid.CreateVersion7(), (version ?? 0) + 1,
             farm with { Name = farm.Name.Trim(), Locality = farm.Locality.Trim() });
+        if (id is null) data.AddFarmSupplies(row.Id);
         data.Farms[row.Id] = row;
         return Saved(path, row);
     }

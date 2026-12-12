@@ -123,8 +123,84 @@ La API SHALL verificar en cada solicitud la organización activa, la membresía 
 
 ### Requirement: Actividades e insumos
 
-La API SHALL registrar actividades e insumos con sus referencias productivas y conservar la trazabilidad histórica.
+La API SHALL registrar labores por unidad, con ciclo opcional, tipo canónico,
+responsable, fechas, estado y líneas de insumos y mano de obra (FR-020, FR-021).
+
+#### Scenario: Configuración incompleta
+- **WHEN** un usuario autorizado intenta registrar una labor sin haber completado la configuración mínima de FR-007
+- **THEN** la API rechaza el alta sin guardar la labor ni sus líneas
 
 #### Scenario: Registro de una labor
 - **WHEN** un usuario autorizado registra una actividad y sus insumos sobre un ciclo y una unidad válidos
 - **THEN** la API permite recuperar las cantidades, unidades, fechas y referencias registradas
+
+#### Scenario: Labor independiente
+- **WHEN** se registra mantenimiento en una unidad activa sin especificar ciclo
+- **THEN** la labor queda vinculada solo a esa unidad y se puede localizar por fecha, tipo y estado
+
+#### Scenario: Planificación y ejecución
+- **WHEN** se planifica una labor en un ciclo planificado o programado
+- **THEN** el usuario puede guardar la fecha prevista y registrar la ejecución con fecha real una vez el ciclo esté activo o en cosecha
+
+#### Scenario: Cancelación antes de confirmar
+- **WHEN** el encargado cancela una labor pendiente de confirmación
+- **THEN** queda un registro del cambio, la labor ya no admite edición ni confirmación y las existencias quedan intactas
+
+#### Scenario: Unidad ajena al ciclo
+- **WHEN** la unidad seleccionada no pertenece al ciclo indicado o se intenta retirar del plan una unidad con labores
+- **THEN** la API rechaza la modificación y conserva los vínculos anteriores
+
+#### Scenario: Pérdida del alcance
+- **WHEN** un encargado pierde acceso a una de las fincas del ciclo después de registrar una labor
+- **THEN** la labor deja de aparecer en sus listados y la sesión anterior tampoco permite consultarla, editarla ni confirmarla
+
+#### Scenario: Datos de ejecución inválidos
+- **WHEN** el responsable no es miembro activo, las fechas están invertidas, un insumo tiene cantidad no positiva o unidad incompatible, o una línea de mano de obra es inválida
+- **THEN** la operación falla sin modificar la labor, su versión ni sus líneas
+
+#### Scenario: Trabajo individual y por cuadrilla
+- **WHEN** se añade a una labor un miembro identificado y una cuadrilla por nombre con número de trabajadores, horas-persona e importes en moneda indicada
+- **THEN** el detalle conserva ambas contribuciones sin recalcular el importe declarado ni duplicarlo en costos
+
+### Requirement: Incidencias y evidencias privadas
+
+La API SHALL conservar notas de labor, incidencias de una unidad o pareja
+ciclo–unidad y evidencias de cada registro con autor, fecha y GPS opcional
+(FR-022). Cada archivo pertenece a una sola labor o incidencia.
+
+#### Scenario: Incidencia sin GPS
+- **WHEN** el usuario autorizado registra una incidencia con tipo, fecha y descripción y adjunta dos fotografías válidas
+- **THEN** puede consultar la incidencia sin coordenadas y recuperar ambas evidencias con su autor y fecha
+
+#### Scenario: Evento adverso incompleto
+- **WHEN** se declara un evento adverso sin fenómeno o una incidencia cuyo fin precede a su inicio
+- **THEN** se rechaza el registro sin guardar datos
+
+#### Scenario: Evidencia inválida
+- **WHEN** el archivo está vacío, excede el tamaño permitido o su contenido no corresponde al tipo admitido
+- **THEN** se rechaza la carga y no se registra una evidencia
+
+#### Scenario: Archivo fuera de alcance
+- **WHEN** una solicitud procede de otra organización, indica otro registro o usa un permiso revocado
+- **THEN** la API impide obtener metadatos y bytes de la evidencia sin revelar su existencia
+
+### Requirement: Confirmación de labores
+
+La API SHALL conservar el actor y la fecha de confirmación y descontar cada
+línea de insumo una sola vez, sin generar saldos negativos (FR-034, FR-035).
+
+#### Scenario: Confirmación y reintento
+- **WHEN** se confirma una labor completada y se repite la misma solicitud autorizada
+- **THEN** se recupera el mismo resultado con una sola salida por línea y sin duplicar consumos ni auditoría
+
+#### Scenario: Confirmaciones concurrentes
+- **WHEN** dos labores intentan consumir al mismo tiempo un saldo que solo alcanza para una
+- **THEN** solo una se confirma y el saldo final coincide con el consumo de esa labor
+
+#### Scenario: Disponibilidad insuficiente
+- **WHEN** la suma de líneas para algún insumo supera su cantidad disponible
+- **THEN** la API comunica el disponible y conserva la labor completada y todos los saldos anteriores
+
+#### Scenario: Protección del historial
+- **WHEN** se intenta reemplazar una labor confirmada o reutilizar una clave de confirmación con otra labor o versión
+- **THEN** la API rechaza la solicitud sin alterar el registro ni los consumos

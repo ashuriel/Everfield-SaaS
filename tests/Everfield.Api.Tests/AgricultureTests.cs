@@ -11,7 +11,7 @@ using static System.Net.HttpStatusCode;
 
 namespace Everfield.Api.Tests;
 
-public sealed class AgricultureTests : IAsyncLifetime
+public sealed partial class AgricultureTests : IAsyncLifetime
 {
     private WebApplication app = null!;
     private HttpClient client = null!;

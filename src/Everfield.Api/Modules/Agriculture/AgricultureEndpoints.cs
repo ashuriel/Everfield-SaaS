@@ -9,8 +9,14 @@ internal interface IAgriculturalSession
         CancellationToken cancellationToken);
 }
 
-internal static class AgricultureEndpoints
+internal static partial class AgricultureEndpoints
 {
+    private static Task<IResult> Run(HttpContext http, string organizationId, Func<AgriculturalOperations, IResult> action) =>
+        http.RequestServices.GetRequiredService<IAgriculturalSession>().ExecuteAsync(
+            http.User.FindFirstValue(ClaimTypes.NameIdentifier)!, organizationId, action, http.RequestAborted);
+
+    private static string Path(HttpContext http) => http.Request.Path.Value!.TrimEnd('/');
+
     internal static void Map(IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/v1/organizations/{organizationId}").RequireAuthorization()
@@ -25,11 +31,7 @@ internal static class AgricultureEndpoints
             return await next(context);
         });
 
-        static Task<IResult> Run(HttpContext http, string organizationId, Func<AgriculturalOperations, IResult> action) =>
-            http.RequestServices.GetRequiredService<IAgriculturalSession>().ExecuteAsync(
-                http.User.FindFirstValue(ClaimTypes.NameIdentifier)!, organizationId, action, http.RequestAborted);
-
-        static string Path(HttpContext http) => http.Request.Path.Value!.TrimEnd('/');
+        MapFieldWork(group);
 
         group.MapGet("/setup", (HttpContext h, string organizationId) =>
             Run(h, organizationId, s => s.Setup()))

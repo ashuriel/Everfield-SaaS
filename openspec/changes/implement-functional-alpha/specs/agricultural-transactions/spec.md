@@ -5,28 +5,103 @@ Mantener coherentes la producción, la cosecha, las existencias, los costos y la
 ## ADDED Requirements
 
 ### Requirement: Producción y existencias
-La API SHALL registrar producción, cosechas y movimientos de inventario según el PRD.
+La API SHALL registrar cosechas parciales y finales con ciclo, unidad productiva
+vinculada, fecha, responsable, cantidad y unidad de medida. SHALL deducir la finca
+de la unidad y validar el cultivo en policultivo (FR-026). La clasificación por
+categoría, calidad, tamaño o condición SHALL conservar el balance por lote y
+la causa y disposición de rechazos y mermas (FR-027, FR-028, FR-029).
+
+#### Scenario: Origen de la cosecha
+- **WHEN** falta el ciclo o la unidad, la unidad no pertenece al ciclo o el cultivo es ambiguo o ajeno a la asignación
+- **THEN** se rechaza el registro sin alterar producción ni inventario
+
+#### Scenario: Cosechas sucesivas
+- **WHEN** en un ciclo se confirman dos cosechas parciales de 40 y 60 kg y una final de 20 kg
+- **THEN** se acumulan 120 kg producidos y el estado del ciclo se conserva hasta que un usuario autorizado solicite la transición a «Cosechado»
 
 #### Scenario: Confirmación de cosecha
-- **WHEN** un usuario confirma una cosecha que genera entradas de inventario
-- **THEN** se registran los efectos de la confirmación de forma atómica y trazable
+- **WHEN** de 100 kg producidos en un lote se clasifican 85 kg comercializables, 10 kg rechazados y 5 kg de merma con causa y disposición
+- **THEN** al confirmar se registra una única entrada de 85 kg vinculada al lote y la cosecha
 
-### Requirement: Costos, compradores y ventas
-La API SHALL gestionar compradores, costos operativos y ventas con las referencias exigidas por el PRD.
+#### Scenario: Clasificación incompleta
+- **WHEN** los lotes no suman el total reportado, un lote no cuadra o faltan causa o disposición de una merma o rechazo
+- **THEN** se identifica la discrepancia y se impide confirmar sin modificar existencias
+
+#### Scenario: Cosecha sin producto comercializable
+- **WHEN** se confirma un lote íntegramente clasificado como rechazo o merma con su justificación
+- **THEN** se conserva la producción declarada sin crear un movimiento de entrada por cero
+
+### Requirement: Catálogo y movimientos de inventario
+La API SHALL gestionar artículos por organización con categoría, unidad, estado
+y ubicación (FR-032). Cada recepción, consumo, ajuste, merma, transferencia o
+salida SHALL conservar cantidad, unidad, actor, fecha, motivo y referencia
+de origen, sin permitir saldos negativos (FR-033, FR-034, FR-035).
+
+#### Scenario: Artículo de doble propósito
+- **WHEN** un producto cosechado se usa también como insumo de una labor
+- **THEN** se mantiene una sola identidad de catálogo y la confirmación de la labor descuenta el consumo una sola vez por línea
+
+#### Scenario: Transferencia entre ubicaciones
+- **WHEN** un usuario autorizado transfiere 5 kg disponibles de una ubicación a otra
+- **THEN** quedan vinculadas una salida y una entrada de 5 kg y se conserva el total del artículo
+
+### Requirement: Costos operativos por ciclo
+La API SHALL vincular cada costo operativo a una labor, ciclo o unidad con
+categoría, importe, moneda, fecha, responsable y fuente (FR-039, FR-040).
+SHALL calcular el «Costo por unidad comercializable» por ciclo y moneda con
+los costos operativos netos y las cosechas confirmadas (FR-041).
+
+#### Scenario: Cantidad comercializable como denominador
+- **WHEN** un ciclo tiene costos netos de 850 DOP y de los 100 kg producidos hay 85 kg comercializables
+- **THEN** el indicador es 10 DOP/kg y permite identificar los costos y cosechas usados
+
+#### Scenario: Datos insuficientes
+- **WHEN** faltan costos confirmados, la cantidad comercializable es nula o cero o las unidades de cosecha no son homogéneas
+- **THEN** el indicador devuelve un valor nulo y explica la causa
+
+### Requirement: Compradores y venta simple
+La API SHALL mantener un directorio de compradores con identificación operativa,
+contacto y condiciones comerciales (FR-044). Cada venta simple SHALL registrar
+comprador, fecha, producto, cantidad, precio y origen en inventario o ciclo,
+con historial consultable (FR-045, FR-046).
 
 #### Scenario: Confirmación de venta
-- **WHEN** un usuario confirma una venta con salida de inventario
-- **THEN** la venta y la salida se aplican de forma consistente según las reglas de existencia y estado
+- **WHEN** se confirma una venta de 5 kg a 30 DOP/kg sin descuentos con 85 kg disponibles
+- **THEN** se registran 150 DOP y una salida vinculada a la línea que deja 80 kg disponibles
+
+#### Scenario: Historial comercial
+- **WHEN** un comprador tiene varias ventas y se filtra por comprador, producto y período
+- **THEN** se pueden reconstruir fechas, cantidades y precios de las ventas coincidentes de la organización
 
 ### Requirement: Integridad de las operaciones
 Las operaciones vinculadas SHALL mantener la consistencia de saldos y registros históricos al fallar, reintentarse o corregirse.
 
 #### Scenario: Reintento de una confirmación
-- **WHEN** se reintenta la misma operación identificada como idempotente
-- **THEN** no se duplican movimientos, costos ni ventas y se conserva la trazabilidad
+- **WHEN** un usuario autorizado reintenta la misma operación en la misma organización con la misma clave y el mismo contenido
+- **THEN** obtiene el resultado anterior sin duplicar movimientos, costos ni ventas
+
+#### Scenario: Reutilización de clave con contenido distinto
+- **WHEN** se cambia la solicitud conservando organización, operación y clave
+- **THEN** se informa un conflicto y se conserva íntegro el resultado original
+
+#### Scenario: Acceso ajeno o revocado
+- **WHEN** alguien intenta confirmar o recuperar un resultado de otra organización o pierde acceso a una finca afectada antes de reintentar
+- **THEN** se deniega el acceso sin revelar el resultado ni modificar registros
+
+#### Scenario: Salidas concurrentes
+- **WHEN** dos ventas simultáneas requieren cada una 7 kg de los mismos 10 kg disponibles
+- **THEN** solo una se confirma, quedan 3 kg y la otra informa del déficit sin aplicar salidas parciales
 
 ### Requirement: Correcciones trazables
 Los cambios que afecten registros históricos SHALL conservar su origen y seguir las reglas de corrección del PRD.
+
+#### Scenario: Reversión de una operación confirmada
+- **WHEN** se autoriza y completa la reversión de un movimiento o cargo
+- **THEN** se conserva el original y queda una única compensación vinculada con actor, fecha y motivo
+
+#### Scenario: Anulación sin saldo suficiente
+- **WHEN** se intenta anular una entrada de cosecha de 85 kg y solo quedan 80 kg disponibles
+- **THEN** se explica el faltante y se conservan la cosecha confirmada y sus movimientos
 
 #### Scenario: Fallo parcial
 - **WHEN** falla un cambio vinculado antes de completar la confirmación

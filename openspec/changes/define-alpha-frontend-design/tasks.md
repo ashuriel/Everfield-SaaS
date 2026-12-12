@@ -43,6 +43,7 @@
 
 - [x] 5.1 Conectar el recorrido de demostración como prototipo navegable.
 - [ ] 5.2 Revisión con el Product Owner (Luis Sánchez) y ajuste de alcance del corte del 14 de diciembre.
+  - Contrastar las pantallas de cosecha y costos con las [decisiones de producto de KAN-26](../implement-functional-alpha/design.md#revisión-contractual-de-la-tarea-31) para FR-026, FR-028, FR-029 y FR-041. Verificar el policultivo, la cosecha final, el caso sin entrada de inventario y el indicador por unidad comercializable.
 - [ ] 5.3 Documentar componentes y tokens en Figma y marcar las pantallas "Listo para desarrollo".
 
 ## 6. Acuerdos con el backend

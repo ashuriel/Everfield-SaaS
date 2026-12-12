@@ -24,11 +24,19 @@ La interfaz SHALL etiquetar los importes como "costos operativos registrados" y 
 
 ### Requirement: Costo por ciclo explicable
 
-La interfaz SHALL mostrar el costo acumulado y el costo por unidad producida con su fórmula, y SHALL mostrar "Datos insuficientes" cuando el denominador no sea válido.
+La interfaz SHALL mostrar el costo acumulado por moneda y el indicador «Costo por unidad comercializable» con su fórmula. SHALL explicar qué dato falta cuando el indicador no pueda calcularse.
+
+#### Scenario: Cálculo con rechazo y merma
+- **WHEN** un ciclo acumula 850 DOP de costo operativo neto y 85 kg comercializables de 100 kg producidos en cosechas confirmadas
+- **THEN** la interfaz muestra «Costo por unidad comercializable» con el cálculo 850 DOP ÷ 85 kg = 10 DOP/kg
 
 #### Scenario: Ciclo con costos y sin cosecha
-- **WHEN** no hay producción registrada
-- **THEN** el costo por unidad muestra "Datos insuficientes" y no 0
+- **WHEN** no hay cosechas confirmadas
+- **THEN** el indicador muestra "Datos insuficientes" y explica que falta una cosecha confirmada
+
+#### Scenario: Cosecha sin denominador válido
+- **WHEN** la cantidad comercializable es cero o se mezclan unidades sin conversión consolidada
+- **THEN** se muestra "Datos insuficientes" con la causa correspondiente y se mantiene visible el costo acumulado
 
 ### Requirement: Directorio de compradores
 

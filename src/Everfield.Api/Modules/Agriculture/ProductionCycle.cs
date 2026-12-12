@@ -78,6 +78,12 @@ internal sealed partial class AgriculturalOperations
         if (plan.PlannedEnd.HasValue && (!plan.PlannedStart.HasValue || plan.PlannedEnd < plan.PlannedStart))
             return Invalid("plannedEnd", "Indica un inicio anterior o igual al final previsto.");
         if (ValidateUnits(plan, activating: false) is { } error) return error;
+        if (cycle is not null && data.Activities.Values.Any(a => a.Data.CycleId == cycle.Id &&
+            !plan.Units.Any(u => u.UnitId == a.Data.UnitId)))
+            return Conflict("El ciclo debe conservar las unidades con labores registradas.");
+        if (cycle is not null && data.Incidents.Values.Any(a => a.Data.CycleId == cycle.Id &&
+            !plan.Units.Any(u => u.UnitId == a.Data.UnitId)))
+            return Conflict("El ciclo debe conservar las unidades con incidencias registradas.");
         if (data.Cycles.Values.Any(c => c.Id != id && c.Plan.Code == plan.Code))
             return Conflict("No se pudo guardar el ciclo con ese código.");
         plan = plan with { Name = plan.Name.Trim() };
