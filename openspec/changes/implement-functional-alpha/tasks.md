@@ -11,6 +11,9 @@
 
 - [ ] 2.1 Xintao y DBA preparan la migración incremental de las dependencias del dominio 1 y del dominio 2 con restricciones, índices, catálogos y permisos. Probar desde cero y desde la línea base.
 - [ ] 2.2 Líder desarrolla las APIs de fincas, unidades productivas, cultivos y ciclos según el contrato acordado en 1.3. Puede avanzar en paralelo con 2.1.
+  - Los [requisitos de estructura agrícola](specs/agricultural-operations/spec.md) de FR-004, FR-007–010 y FR-014–017 están disponibles en la demostración local en memoria. Las [pruebas HTTP](../../../tests/Everfield.Api.Tests/AgricultureTests.cs) verifican el [contrato OpenAPI](../../../docs/openapi/agriculture.v1.json), la estructura, los permisos, el policultivo, las versiones y las transiciones auditadas.
+  - Verificación local del 12 de diciembre de 2026. Compilación correcta y 34 pruebas superadas sin omisiones, incluidas 13 agrícolas. Recorrido HTTPS con sesión y CSRF desde la configuración en borrador hasta un ciclo activo con tres eventos.
+  - PostgreSQL 17 validó la base de identidad. Para cerrar 2.2, integrar los mapeos y permisos de 2.1 según el [contrato acordado](first-block-contract.md) y repetir los recorridos en Testcontainers, incluida la reversión transaccional.
 - [ ] 2.3 Líder incorpora actividades e insumos sobre las entidades de 2.2.
 - [ ] 2.4 Xintao y líder verifican en PostgreSQL los flujos de 2.2 y 2.3, la trazabilidad y el rechazo de referencias ajenas.
 

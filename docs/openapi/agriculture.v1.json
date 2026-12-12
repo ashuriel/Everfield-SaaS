@@ -1,0 +1,777 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Everfield · Estructura agrícola",
+    "version": "1.0.0",
+    "description": "KAN-26, tarea 2.2. Disponible en la demostración local con datos en memoria. Usar la sesión y CSRF de identidad. Las altas reciben datos directos. Para editar enviar version y data completos. Los responsables usan userId y los permisos usan membershipId. El campo productionUnitId de un cultivo identifica una unidad de medida de producción del catálogo de la organización. Los catálogos y fincas se administran como admin. El farm_manager gestiona unidades y ciclos en las fincas asignadas. Un ciclo requiere acceso a todas sus fincas."
+  },
+  "servers": [{"url":"/"}],
+  "paths": {
+    "/api/v1/organizations/{organizationId}/setup": {
+      "get": {
+        "tags": ["Agriculture"],
+        "description": "Progreso calculado a partir de los pasos guardados y las fincas accesibles al actor.",
+        "operationId": "getSetup",
+        "parameters": [{"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SetupProgress"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/measurement-units": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "listMeasurementUnits",
+        "parameters": [{"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Measurement"}}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/farms": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "listFarms",
+        "parameters": [{"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/ResourceOfFarm"}}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "post": {
+        "tags": ["Agriculture"],
+        "operationId": "createFarm",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Farm"}}},"required":true},
+        "responses": {
+          "201": {"description":"Created","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfFarm"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/farms/{farmId}": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "getFarm",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"farmId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfFarm"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "put": {
+        "tags": ["Agriculture"],
+        "operationId": "updateFarm",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"farmId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReplaceOfFarm"}}},"required":true},
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfFarm"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/farms/{farmId}/production-units": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "listProductionUnits",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"farmId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/ResourceOfProductionUnit"}}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "post": {
+        "tags": ["Agriculture"],
+        "description": "unitClass acepta fisica o logica. type identifica parcela, invernadero, vivero, hidroponia o centro de costos.",
+        "operationId": "createProductionUnit",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"farmId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProductionUnit"}}},"required":true},
+        "responses": {
+          "201": {"description":"Created","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfProductionUnit"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/farms/{farmId}/production-units/{unitId}": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "getProductionUnit",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"farmId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"unitId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfProductionUnit"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "put": {
+        "tags": ["Agriculture"],
+        "operationId": "updateProductionUnit",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"farmId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"unitId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReplaceOfProductionUnit"}}},"required":true},
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfProductionUnit"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/crops": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "listCrops",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"search","in":"query","schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/ResourceOfCrop"}}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "post": {
+        "tags": ["Agriculture"],
+        "operationId": "createCrop",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Crop"}}},"required":true},
+        "responses": {
+          "201": {"description":"Created","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfCrop"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/crops/{cropId}": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "getCrop",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cropId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfCrop"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "put": {
+        "tags": ["Agriculture"],
+        "operationId": "updateCrop",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cropId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReplaceOfCrop"}}},"required":true},
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfCrop"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/crops/{cropId}/varieties": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "listVarieties",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cropId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/ResourceOfVariety"}}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "post": {
+        "tags": ["Agriculture"],
+        "operationId": "createVariety",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cropId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Variety"}}},"required":true},
+        "responses": {
+          "201": {"description":"Created","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfVariety"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/crops/{cropId}/varieties/{varietyId}": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "getVariety",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cropId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"varietyId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfVariety"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "put": {
+        "tags": ["Agriculture"],
+        "operationId": "updateVariety",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cropId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"varietyId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReplaceOfVariety"}}},"required":true},
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ResourceOfVariety"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/cycles": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "listCycles",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"farmId","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"state","in":"query","schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/CycleResponse"}}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "post": {
+        "tags": ["Agriculture"],
+        "description": "Crea un borrador con al menos una unidad. Cada unidad admite varios cultivos. La fracción se expresa entre 0 y 1, excluyendo 0.",
+        "operationId": "createCycle",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CyclePlan"}}},"required":true},
+        "responses": {
+          "201": {"description":"Created","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CycleResponse"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/cycles/{cycleId}": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "getCycle",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cycleId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CycleResponse"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "put": {
+        "tags": ["Agriculture"],
+        "operationId": "updateCycle",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cycleId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReplaceOfCyclePlan"}}},"required":true},
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CycleResponse"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/cycles/{cycleId}/transitions": {
+      "post": {
+        "tags": ["Agriculture"],
+        "description": "Usar un destino de allowedTransitions. Estados posibles: borrador, planificado, programado, activo, en_cosecha, cosechado, suspendido, cerrado, archivado y cancelado. Suspender, cancelar y reabrir requieren motivo. Para activar se exige cultivo, método y fecha de establecimiento por asignación, y fecha estimada de cosecha si expectsHarvest es verdadero.",
+        "operationId": "transitionCycle",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cycleId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Transition"}}},"required":true},
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CycleResponse"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/cycles/{cycleId}/events": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "listCycleEvents",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"cycleId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/CycleEvent"}}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/memberships/{membershipId}/farm-scopes": {
+      "get": {
+        "tags": ["Agriculture"],
+        "operationId": "getFarmScopes",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"membershipId","in":"path","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FarmScopes"}}}},
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[]}]
+      },
+      "put": {
+        "tags": ["Agriculture"],
+        "description": "El administrador reemplaza las fincas de un farm_manager. La versión inicial es 0. Una lista vacía revoca todas las asignaciones.",
+        "operationId": "replaceFarmScopes",
+        "parameters": [
+          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"membershipId","in":"path","required":true,"schema":{"type":"string"}},
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FarmScopes"}}},"required":true},
+        "responses": {
+          "200": {"description":"OK","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FarmScopes"}}}},
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+          },
+          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
+          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+        },
+        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {"type":"apiKey","name":"__Host-Everfield.Session","in":"cookie"},
+      "csrfCookie": {"type":"apiKey","name":"__Host-Everfield.Csrf","in":"cookie"}
+    },
+    "schemas": {
+      "Coordinates": {
+        "required": ["latitude","longitude"],
+        "type": "object",
+        "properties": {
+          "latitude": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["number","string"],"format":"double"},
+          "longitude": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["number","string"],"format":"double"}
+        }
+      },
+      "Crop": {
+        "required": ["code","name","productionUnitId"],
+        "type": "object",
+        "properties": {
+          "code": {"type":"string"},
+          "name": {"type":"string"},
+          "productionUnitId": {"type":"string","format":"uuid"},
+          "scientificName": {"type":["null","string"]},
+          "active": {"type":"boolean","default":true}
+        }
+      },
+      "CycleEvent": {
+        "required": ["version","previous","target","actorId","reason","at"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "previous": {"type":["null","string"]},
+          "target": {"type":"string"},
+          "actorId": {"type":"string"},
+          "reason": {"type":["null","string"]},
+          "at": {"type":"string","format":"date-time"}
+        }
+      },
+      "CyclePlan": {
+        "required": ["code","name","units"],
+        "type": "object",
+        "properties": {
+          "code": {"type":"string"},
+          "name": {"type":"string"},
+          "units": {"type":"array","items":{"$ref":"#/components/schemas/CycleUnit"}},
+          "expectsHarvest": {"type":"boolean","default":true},
+          "plannedStart": {"type":["null","string"],"format":"date"},
+          "plannedEnd": {"type":["null","string"],"format":"date"},
+          "notes": {"type":["null","string"]}
+        }
+      },
+      "CycleResponse": {
+        "required": ["id","version","data","state","allowedTransitions"],
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"$ref":"#/components/schemas/CyclePlan"},
+          "state": {"type":"string"},
+          "allowedTransitions": {"type":"array","items":{"type":"string"}}
+        }
+      },
+      "CycleUnit": {
+        "required": ["unitId","crops"],
+        "type": "object",
+        "properties": {"unitId":{"type":"string","format":"uuid"},"crops":{"type":"array","items":{"$ref":"#/components/schemas/Planting"}}}
+      },
+      "Farm": {
+        "required": ["name","locality","responsibleUserId"],
+        "type": "object",
+        "properties": {
+          "name": {"type":"string"},
+          "locality": {"type":"string"},
+          "responsibleUserId": {"type":"string"},
+          "area": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Quantity"}]},
+          "gps": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Coordinates"}]},
+          "active": {"type":"boolean","default":true}
+        }
+      },
+      "FarmGrant": {
+        "required": ["farmId"],
+        "type": "object",
+        "properties": {"farmId":{"type":"string","format":"uuid"},"canReopen":{"type":"boolean","default":false}}
+      },
+      "FarmScopes": {
+        "required": ["version","farms"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "farms": {"type":"array","items":{"$ref":"#/components/schemas/FarmGrant"}}
+        }
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {"type":["null","string"]},
+          "title": {"type":["null","string"]},
+          "status": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["null","integer","string"],"format":"int32"},
+          "detail": {"type":["null","string"]},
+          "instance": {"type":["null","string"]},
+          "errors": {"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}}
+        }
+      },
+      "Measurement": {
+        "required": ["id","code","name","dimension","numerator","denominator"],
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "code": {"type":"string"},
+          "name": {"type":"string"},
+          "dimension": {"type":"string"},
+          "numerator": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "denominator": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"}
+        }
+      },
+      "Planting": {
+        "required": ["cropId"],
+        "type": "object",
+        "properties": {
+          "cropId": {"type":"string","format":"uuid"},
+          "varietyId": {"type":["null","string"],"format":"uuid"},
+          "establishmentDate": {"type":["null","string"],"format":"date"},
+          "method": {"type":["null","string"]},
+          "area": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Quantity"}]},
+          "fraction": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "plantsPerM2": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "estimatedHarvestDate": {"type":["null","string"],"format":"date"},
+          "estimatedYield": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Quantity"}]}
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {"type":["null","string"]},
+          "title": {"type":["null","string"]},
+          "status": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["null","integer","string"],"format":"int32"},
+          "detail": {"type":["null","string"]},
+          "instance": {"type":["null","string"]}
+        }
+      },
+      "ProductionUnit": {
+        "required": ["code","name","unitClass","type"],
+        "type": "object",
+        "properties": {
+          "code": {"type":"string"},
+          "name": {"type":"string"},
+          "unitClass": {"type":"string"},
+          "type": {"type":"string"},
+          "parentId": {"type":["null","string"],"format":"uuid"},
+          "area": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Quantity"}]},
+          "gps": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Coordinates"}]},
+          "active": {"type":"boolean","default":true}
+        }
+      },
+      "Quantity": {
+        "required": ["value","unitId"],
+        "type": "object",
+        "properties": {
+          "value": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["number","string"],"format":"double"},
+          "unitId": {"type":"string","format":"uuid"}
+        }
+      },
+      "ReplaceOfCrop": {
+        "required": ["version","data"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Crop"}]}
+        }
+      },
+      "ReplaceOfCyclePlan": {
+        "required": ["version","data"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/CyclePlan"}]}
+        }
+      },
+      "ReplaceOfFarm": {
+        "required": ["version","data"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Farm"}]}
+        }
+      },
+      "ReplaceOfProductionUnit": {
+        "required": ["version","data"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/ProductionUnit"}]}
+        }
+      },
+      "ReplaceOfVariety": {
+        "required": ["version","data"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Variety"}]}
+        }
+      },
+      "ResourceOfCrop": {
+        "required": ["id","version","data"],
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Crop"}]}
+        }
+      },
+      "ResourceOfFarm": {
+        "required": ["id","version","data"],
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Farm"}]}
+        }
+      },
+      "ResourceOfProductionUnit": {
+        "required": ["id","version","data"],
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/ProductionUnit"}]}
+        }
+      },
+      "ResourceOfVariety": {
+        "required": ["id","version","data"],
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "data": {"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/Variety"}]}
+        }
+      },
+      "SetupProgress": {
+        "required": ["status","missingSteps","canRegisterActivities"],
+        "type": "object",
+        "properties": {"status":{"type":"string"},"missingSteps":{"type":"array","items":{"type":"string"}},"canRegisterActivities":{"type":"boolean"}}
+      },
+      "Transition": {
+        "required": ["version","target"],
+        "type": "object",
+        "properties": {
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "target": {"type":"string"},
+          "reason": {"type":["null","string"]}
+        }
+      },
+      "Variety": {
+        "required": ["code","name"],
+        "type": "object",
+        "properties": {"code":{"type":"string"},"name":{"type":"string"},"active":{"type":"boolean","default":true}}
+      }
+    }
+  }
+}

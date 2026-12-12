@@ -117,6 +117,15 @@ la sesión activa antes de enviar una escritura. Para incorporar a
 `{"userId":"user-2","role":"member"}`. Las membresías y su auditoría se
 almacenan en memoria y se reinician con el host.
 
+La misma demostración permite importar en Postman el [contrato agrícola de
+KAN-26](docs/openapi/agriculture.v1.json). Con la sesión de `productor.demo`,
+consultar `GET /api/v1/organizations/org-1/setup`. Para crear la primera finca,
+renovar el token CSRF tras el login y enviar `POST /api/v1/organizations/org-1/farms`
+con `{"name":"Los Pinos","locality":"Jarabacoa","responsibleUserId":"user-1"}`.
+Consultar de nuevo `setup` para ver los pasos pendientes. Los datos agrícolas
+se pierden al detener el host. Estas rutas solo están habilitadas en la demo
+local mientras se integra la migración de la tarea 2.1.
+
 Se requiere Development y una contraseña local configurada para habilitar
 las rutas. Las sesiones se pierden al reiniciar. Después de detener el host,
 quitar la contraseña de la terminal con

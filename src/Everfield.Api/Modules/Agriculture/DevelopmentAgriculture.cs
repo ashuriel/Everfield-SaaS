@@ -1,0 +1,54 @@
+using Everfield.Api.Modules.Identity;
+
+namespace Everfield.Api.Modules.Agriculture;
+
+// The demo uses the existing membership lock for both authorization and the complete operation.
+// Never register this store in the PostgreSQL profile.
+internal sealed class DevelopmentAgriculture : IAgriculturalSession
+{
+    private readonly DevelopmentOrganizations organizations;
+    private readonly TimeProvider clock;
+    private readonly Dictionary<string, AgriculturalData> tenants = [];
+
+    public DevelopmentAgriculture(DevelopmentOrganizations organizations, TimeProvider clock)
+    {
+        this.organizations = organizations;
+        this.clock = clock;
+        organizations.MembershipChanged += (organizationId, membershipId) =>
+        {
+            if (tenants.TryGetValue(organizationId, out var data) &&
+                data.Grants.TryGetValue(membershipId, out var previous))
+                data.Grants[membershipId] = new(previous.Version + 1, []);
+        };
+    }
+
+    public Task<IResult> ExecuteAsync(string actor, string organizationId, Func<AgriculturalOperations, IResult> action,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(organizations.InScope(actor, organizationId, (organization, member) =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (member.Role is not ("admin" or "farm_manager"))
+                return TypedResults.Problem(statusCode: 403);
+            if (!tenants.TryGetValue(organizationId, out var data))
+                tenants[organizationId] = data = new AgriculturalData(StandardMeasures());
+            var access = new AgriculturalAccess(actor, member.Role == "admin",
+                data.Grants.GetValueOrDefault(member.Id)?.Farms ?? [],
+                userId => organization.ActiveMembership(userId) is not null,
+                id => organization.Memberships.GetValueOrDefault(id) is { Active: true, Role: "farm_manager" });
+            return action(new AgriculturalOperations(data, access, clock));
+        }));
+
+    // KAN-23. Each organization owns its own copies, including the Dominican units.
+    private static Measurement[] StandardMeasures() =>
+    [
+        new(Guid.CreateVersion7(), "m2", "Metro cuadrado", "area", 1, 1),
+        new(Guid.CreateVersion7(), "ha", "Hectárea", "area", 10000, 1),
+        new(Guid.CreateVersion7(), "tarea_do", "Tarea dominicana", "area", 62886, 100),
+        new(Guid.CreateVersion7(), "kg", "Kilogramo", "masa", 1, 1),
+        new(Guid.CreateVersion7(), "lb", "Libra", "masa", 45359237, 100000000),
+        new(Guid.CreateVersion7(), "quintal_do", "Quintal dominicano", "masa", 45359237, 1000000),
+        new(Guid.CreateVersion7(), "l", "Litro", "volumen", 1, 1),
+        new(Guid.CreateVersion7(), "unidad", "Unidad", "conteo", 1, 1),
+        new(Guid.CreateVersion7(), "saco", "Saco", "conteo", null, null)
+    ];
+}

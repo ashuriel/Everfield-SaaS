@@ -6,6 +6,8 @@ info:
     Contrato del frontend para identidad y organizaciones. El modo PostgreSQL
     habilita todas las operaciones. El modo de demostración local usa datos
     en memoria y ofrece selección de organización y gestión de membresías.
+    El rol farm_manager y las asignaciones por finca están disponibles en
+    la demostración local. Su persistencia depende de KAN-26, tarea 2.1.
 
     Flujo del navegador por HTTPS y desde el mismo origen:
     1. Consultar /identity/csrf y conservar el token de la respuesta.
@@ -383,19 +385,19 @@ components:
       properties:
         id: { type: string }
         userId: { type: string }
-        role: { type: string, enum: [admin, member] }
+        role: { type: string, enum: [admin, member, farm_manager] }
         active: { type: boolean }
     AddMembershipRequest:
       type: object
       required: [userId, role]
       properties:
         userId: { type: string, minLength: 1 }
-        role: { type: string, enum: [admin, member] }
+        role: { type: string, enum: [admin, member, farm_manager] }
     ChangeMembershipRoleRequest:
       type: object
       required: [role]
       properties:
-        role: { type: string, enum: [admin, member] }
+        role: { type: string, enum: [admin, member, farm_manager] }
     CsrfToken:
       type: object
       required: [token]
@@ -418,7 +420,7 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
-        role: { type: string, enum: [admin, member] }
+        role: { type: string, enum: [admin, member, farm_manager] }
     ProblemDetails:
       type: object
       required: [status, traceId]

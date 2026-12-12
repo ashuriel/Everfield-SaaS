@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Everfield.Api.Modules.Agriculture;
 using Everfield.Api.Modules.Identity;
 using Everfield.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -90,6 +91,7 @@ public static class ApiHost
             builder.Configuration["DevelopmentIntegration:Password"] is { Length: > 0 } password)
         {
             DevelopmentIntegration.Add(builder.Services, password);
+            builder.Services.AddSingleton<IAgriculturalSession, DevelopmentAgriculture>();
         }
         return builder;
     }
@@ -110,7 +112,10 @@ public static class ApiHost
             app.MapIdentitySessions();
         }
         if (demoEnabled)
+        {
             DevelopmentOrganizations.Map(app);
+            AgricultureEndpoints.Map(app);
+        }
         else if (app.Configuration.GetValue<bool>("PostgresIdentity:Enabled"))
             PostgresOrganizations.Map(app);
     }

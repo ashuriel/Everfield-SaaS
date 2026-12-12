@@ -22,40 +22,55 @@ aprobado del 18 de noviembre de 2026. Véanse la
 
 ## Aplicación del contrato en las tareas 2.1 y 2.2
 
-- Documentar rutas, DTO, tipos de unidad y nombres de estados en OpenAPI dentro
-  de `/api/v1/organizations/{organizationId}/...`. Mantener identificadores
-  opacos y respuestas Problem Details. Para cambiar estado, usar una operación
-  explícita con estado destino y motivo cuando corresponda.
+- El [contrato OpenAPI agrícola](../../../docs/openapi/agriculture.v1.json)
+  define las rutas bajo `/api/v1/organizations/{organizationId}/...`, los DTO
+  y las transiciones. Las altas devuelven un identificador estable. Para
+  editar se envían los datos completos y la versión leída. Un conflicto de
+  versión devuelve `409`. Los errores usan Problem Details.
 - Reflejar en la migración y el servicio las restricciones de jerarquía y
   pertenencia, el alcance de finca a través de las unidades y la delegación del
   permiso de reapertura. Cubrir el caso de ciclos con unidades en fincas
   distintas al verificar los permisos.
-- Documentar por tipo y método los campos exigidos en la activación y cuándo
-  registrar área o proporción de policultivo. Mantener los perímetros
-  geoespaciales (FR-013), las plantillas (FR-011) y la clonación (FR-019) en las
-  etapas definidas por el PRD.
+- Mantener los perímetros geoespaciales (FR-013), las plantillas (FR-011) y
+  la clonación (FR-019) en las etapas definidas por el PRD.
+
+### Reglas de la demostración de 2.2 para integrar en 2.1
+
+- El alta se reanuda por pasos guardados. `GET /setup` calcula los pasos
+  pendientes para las fincas accesibles. El control al registrar labores
+  corresponde a 2.3.
+- El administrador gestiona fincas, catálogo y permisos. El Farm Manager
+  gestiona unidades y ciclos de las fincas asignadas. Se requiere acceso a
+  todas las fincas del ciclo, incluso al consultar la lista y el historial.
+  La reapertura delegada exige `canReopen` en cada una. Cambiar el rol o
+  desactivar la membresía invalida las asignaciones anteriores.
+- Para toda unidad física o lógica y cualquier método, un borrador exige
+  al menos una unidad y admite una lista de cultivos vacía. La activación
+  exige un cultivo por unidad como mínimo, con fecha de establecimiento y
+  método en cada asignación. La variedad, superficie, fracción y densidad
+  son opcionales, también en hidroponía, vivero e invernadero. Si se informan
+  área y fracción, validar su equivalencia cuando se conozca la superficie.
+  Los cultivos superpuestos pueden sumar más del 100 %.
+- `expectsHarvest` vale `true` por defecto. En ese caso se exige la fecha
+  estimada de cosecha por asignación al activar y se pasa por `cosechado`
+  antes de cerrar. Si vale `false`, se puede cerrar directamente desde
+  `activo` y se excluyen los estados de cosecha.
 
 ## Pruebas de aceptación para el primer bloque
 
-1. Guardar y reanudar un borrador de configuración. Rechazar el registro de
-   labores mientras falte un componente de la configuración inicial. Permitirlo
-   cuando esté completa y el actor tenga los permisos requeridos.
-2. Crear una finca con UUID estable, sin superficie ni GPS, y dos unidades
-   activas diferenciadas. Rechazar un responsable sin membresía activa, pares
-   incompletos de coordenadas o área/unidad, un padre de otra finca y un ciclo
-   en la jerarquía.
-3. Registrar dos cultivos con distintas unidades de producción. Rechazar una
-   variedad de otro cultivo y referencias de otro tenant.
-4. Crear un ciclo con dos parcelas y otro sobre una unidad lógica. Registrar
-   dos cultivos simultáneos en una unidad. Guardar un borrador incompleto,
-   rechazar la activación si faltan datos aplicables y permitir activar
-   hidroponía o vivero sin densidad por superficie de terreno.
-5. Denegar la consulta o modificación de una finca ajena al ámbito del actor,
-   aunque pertenezca al mismo tenant. Rechazar transiciones inválidas y
-   reaperturas sin permiso o motivo. Permitir la reapertura a un Farm Manager
-   con permiso delegado y ámbito suficiente. Guardar actor autenticado,
-   motivo y estados anterior y nuevo.
+Los [escenarios de operaciones agrícolas](specs/agricultural-operations/spec.md)
+definen la aceptación de 2.2. La [tarea 2.2](tasks.md) enlaza las pruebas
+y distingue la evidencia de la demo de las verificaciones de persistencia
+pendientes. En 2.3 se debe comprobar además que el servidor rechaza el
+registro de labores mientras falte un componente de la configuración inicial
+y lo permite al completarla si el actor tiene los permisos requeridos.
 
 ## Dependencias de la migración
+
+Coordinar con Xintao y el DBA el dato `expectsHarvest`, la asignación del
+rol `farm_manager`, el permiso de reapertura por finca, la revocación y su
+auditoría. Estos elementos aún no están en la migración inicial. Integrar
+la sesión agrícola con los permisos vigentes de PostgreSQL y los mapeos de
+2.1. El trigger de PostgreSQL debe ser la única fuente de eventos persistentes.
 
 `fincas`, `unidades_productivas`, `cultivos` y `ciclos_produccion` hacen referencia a `lotes_importacion`, que a su vez depende de `adjuntos`. Incorporar primero esas dependencias y los catálogos `estandares_medida` y `unidades_medida`. Aplicar después las entidades agrícolas, las tablas de asociación y los eventos de estado con sus triggers. Preparar semillas y permisos del bloque en la misma secuencia incremental de EF Core.
