@@ -10,3 +10,4 @@ export { StatusTag, type StatusTagProps, type StatusTone } from './components/St
 export { TraceDetails } from './components/TraceDetails.tsx'
 export { Icon, type IconProps } from './icons/Icon.tsx'
 export { ICON_NAMES, type IconName } from './icons/glyphs.tsx'
+export { Surcos } from './components/Surcos.tsx'

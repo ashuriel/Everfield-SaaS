@@ -243,12 +243,56 @@ Fechas: `date` y `actualStart` son instantes. La interfaz envía la hora actual 
 
 Inicio, los formularios de cosecha y labor sin ciclo activo y la venta sin compradores enlazan a esta pantalla. Quien no administra ve "Lo crea quien administra la organización." en los pasos de administración.
 
+### D15. Identidad visual: surcos, isotipo, login y entrada a la organización
+
+Ideas tomadas del Figma "EverField · MVP, marca y moodboard" (Jordi) y combinadas con la paleta B, sin cambiar tokens de color, cuerpo de 17 px, controles de 56 px, foco visible ni estados con texto. Solo presentación: el flujo, la API y las pruebas de comportamiento no cambian.
+
+- **`<Surcos tono="oscuro|claro">`** (`design-system/components/Surcos.tsx`): 40 líneas onduladas paralelas, giradas −24°, generadas por código con curvas cuadráticas suaves y un desfase por línea para que no parezcan mecánicas. Trazo de 1.5 px (`vector-effect: non-scaling-stroke`). En oscuro, blanco al 14 % sobre vaina; en claro, flamboyán al 15 % sobre crema. Es decorativo (`aria-hidden`) y tiene una deriva muy lenta (90 s) que se anula con `prefers-reduced-motion: reduce`. El contenedor usa la clase global `surcos-host` (posición y apilado) y pone su propio fondo. Sustituye el degradado repetido del login anterior.
+- **`<Isotipo>`** (`components/Isotipo.tsx`): todo el logo pasa por él. Lee `src/assets/isotipo.svg` con `import.meta.glob` (no falla si el archivo falta) y, si no existe, dibuja la flor de flamboyán actual. Para cambiar la marca basta con dejar ese archivo.
+- **Login:** fondo crema con surcos claros y la tarjeta del formulario al centro (logo, frase de marca, título y campos), sin la banda vaina ni pétalos decorativos.
+- **Entrada a la organización** (`app/OrganizationLoading.tsx`): fondo vaina con surcos, isotipo, "Entrando a {organización}", localidad de la primera finca y rol, y una barra de progreso en estandarte (sesión, organización y catálogo agrícola). Contenedor con `role="status"`. Se muestra mientras cargan esos datos y al menos 600 ms (0 ms en Vitest). El catálogo se precarga sin reintento y un error (por ejemplo 403 para `member`) no bloquea la entrada; una vez dentro, la pantalla no vuelve aunque una pantalla recargue datos. El nombre sale de la lista de organizaciones en caché hasta que responde `GET /organizations/{id}`.
+
+### D2b. Tipografía de interfaz detrás de `--font-ui` (aplicada en D18)
+
+`--font-body` pasa a valer `var(--font-ui)`, y `--font-ui` vale `var(--font-inter)`. Montserrat sigue en títulos (`--font-heading`). Se propone **Atkinson Hyperlegible Next** (`@fontsource/atkinson-hyperlegible-next`, subconjunto latino 400, 600 y 700), ya declarada en `index.css`; el navegador no la descarga mientras ningún estilo la use. Para probarla basta con cambiar en `src/design-system/tokens.css` `--font-ui: var(--font-inter);` por `--font-ui: var(--font-atkinson);`, o hacerlo en DevTools sobre `:root`. Antes de adoptarla hay que revisar con el equipo el ancho de las cifras en tablas y el ajuste de líneas en móvil.
+
+### D16. Inicio en escritorio
+
+Desde 1024 px (`useIsDesktop`, `matchMedia('(min-width: 64rem)')`), el Inicio se compone en dos columnas. En móvil se mantiene la composición anterior, en una columna.
+
+- **Banda vaina con surcos** (región "Ciclo actual", la misma que usan las pruebas): saludo según la hora de Santo Domingo ("Buenas tardes. Así va {finca}"; la finca si hay una sola, si no la organización), una frase de resumen generada de los indicadores sin inventar cifras (si falta un dato, la frase lo dice), el ciclo actual con enlace, Producción y Disponible, y a la derecha "Exportar resumen (Excel)": un enlace del mismo origen a `GET reports/cycles/export?format=xlsx`, que ya existe en `agriculture.v1.json`.
+- **Columna principal:** "La cuenta del ciclo" (Ingresos − Costos = Margen en grande, con "Datos insuficientes" y el motivo si falta algo, y el costo por unidad debajo); "En qué se va el dinero", una barra apilada de `costByCategory` con una frase según el peso de la categoría principal ("Casi la mitad se va en insumos") y leyenda con importe y porcentaje; y "Ciclos en curso" en una tabla (`<table>` con encabezados).
+- **Columna lateral:** "Pide tu atención", pendientes derivados de los datos (configuración incompleta de `setup`, cultivos sin producto de inventario, producto sin vender, ciclos sin costos), y "Bitácora de la finca", con las últimas labores, cosechas y ventas agrupadas por día ("Hoy", "Ayer", fecha). Las ventas solo se piden con rol `admin`.
+- **Colores de series** (`--color-series-1…5`): orden fijo por categoría (insumo, mano de obra, maquinaria, combustible; el resto se agrupa en «Otros gastos»), validado con el script de la guía de visualización sobre blanco: vecinos con ΔE ≥ 8 para daltonismo y ≥ 15 para visión normal. El ámbar queda bajo 3:1, así que la leyenda siempre muestra nombre e importe; la barra es `aria-hidden` y la leyenda es la lista accesible.
+
+### D17. Escritorio a lo ancho en Finca y ciclos, Inventario y Ventas
+
+El contenido llega hasta 1200 px (`--layout-max`). En escritorio, las listas largas se muestran como tablas (`components/TableList.tsx`) y un panel lateral de "Resumen" suma lo que ya muestra la página: fincas, área, unidades y ciclos en curso; productos con existencias e insumos sin saldo; total vendido, número de ventas, comprador principal y última venta. En móvil no cambia nada.
+
+`TableList` mantiene la semántica de lista (`ul` con nombre y una fila enlazada por elemento) con aspecto de tabla: la fila de encabezados es visual y cada celda lleva su encabezado como texto oculto para lectores de pantalla. Así no cambian la navegación por teclado ni las pruebas de comportamiento, que buscan esas listas por nombre en móvil y en escritorio. Las tablas nuevas sin pruebas previas (ciclos del Inicio) usan `<table>`.
+
+Vitest renderiza la composición móvil: jsdom 31 evalúa las media queries con 1024 px, así que `src/test/setup.ts` fija un viewport de 390 px para `matchMedia` (una prueba puede pedir otro ancho con `globalThis.__VIEWPORT_WIDTH__`). La composición de escritorio se comprueba en Playwright (proyecto `escritorio`, con axe en el inicio de sesión y el Inicio) y en `HomeDesktop.test.tsx`.
+
+### D18. Marca y superficies
+
+Ajuste de presentación sobre D15–D17; no cambia flujo, API ni pruebas de comportamiento.
+
+- **Isotipo:** `src/assets/isotipo.svg` es el dibujo entregado por Diseño, sin modificar. `<Isotipo>` lo importa directamente (se retira la estrella) y lo usan el logo de la barra superior (32 px), el inicio de sesión (40 px), la pantalla de carga (64 px) y el favicon (`index.html`). Revisión de tamaño: a 32 px se reconoce bien; a 24 px la flor ocupa unos 19 px y estambres y anteras se vuelven ruido; a 16 px es una mancha. Sobre fondo oscuro las anteras y el disco central (#1E1A17) desaparecen, así que con `onDark` se apoya en un disco blanco. No se redibuja: si se necesita una versión simplificada para 16–24 px, la entrega Diseño.
+- **Color oscuro:** `--color-bg-dark` pasa a carbón `#1E1A17` (barra superior de móvil, bandas con surcos, pantalla de carga y cabecera de organizaciones). La vaina queda en `--color-vaina` / `--color-bg-brand-strong` para detalles: subrayado de pestaña activa, marca de la barra inferior, botón de cuenta, sello `brand`, foco y la frase de marca del login. `theme-color` = `#1E1A17`.
+- **Superficies:** fondo de página `#FAFAF9`; tarjetas, paneles, hojas y diálogos en blanco con borde 1 px `#E7E5E4` (`--color-border-default`) y el radio actual. El crema (`--color-bg-subtle`) queda solo para avisos (`Notice` de información) y "Pide tu atención" (`<Card tone="aviso">`). Hover y deshabilitado usan `--color-bg-muted` neutro `#F5F5F4`. El login también pasa al fondo de página, con los surcos claros.
+- **Tipografía:** `--font-ui: var(--font-atkinson)` en toda la interfaz; Montserrat solo en `h1` (títulos de página), el saludo de la banda y el título de la pantalla de carga, que hacen de título de página, y en el logotipo. Las cifras usan números tabulares (`data`, `td`, `th`, `dd`, `output`, `.tabular`); Atkinson Hyperlegible Next incluye `tnum`. Volver a Inter: poner `var(--font-inter)` en `--font-ui`.
+- **Títulos de sección:** se elimina el estilo eyebrow (mayúsculas pequeñas, espaciado y color) y sus tokens. Los títulos de tarjeta usan `--text-section-*` (18/24 px, negrita, `text/primary`, mayúsculas y minúsculas normales). Etiquetas de cifras, encabezados de tabla y sellos de estado pasan a mayúsculas y minúsculas normales.
+- **Rojo y naranja:** solo en acciones, enlaces y la cifra del margen (`<Figure accent>`, `--color-text-accent`, 6.6:1 sobre blanco). La barra "En qué se va el dinero" cambia a una paleta sin rojo ni naranja (azul, hoja, morado, turquesa, oliva), validada con el script de dataviz: todas ≥ 3:1 sobre blanco; morado–turquesa queda en ΔE 6.2 para deuteranopia, legal con la separación de 2 px y la leyenda con nombre e importe. La vaina no pasa el validador como serie (demasiado oscura y poco saturada), así que en la barra no se usa.
+- **Contraste:** axe sin infracciones en inicio de sesión, Inicio y miembros (móvil y escritorio).
+
 ## Risks / Trade-offs
 
 - [Plazo de dos días] → El orden de las tareas pone el recorrido de Playwright en marcha temprano. Si hace falta, primero se recorta labor (6.6) y después las acciones de cambio de rol y desactivación de miembros. Listar y añadir se mantienen.
 - [La API agrícola puede cambiar mientras está en memoria] → Los adaptadores (D12) concentran el impacto y `npm run api:check` detecta un contrato nuevo.
 - [Escrituras en dos pasos] → Si la confirmación falla, el borrador queda en la API. Las claves se reutilizan en el reintento, así que no se duplica; los borradores no se muestran en las listas. Una labor rechazada al confirmar se cancela antes de crear otra.
 - [`farm_manager` sin historial de movimientos] → El detalle de un artículo responde 403 para ese rol. Pendiente en [backend-needs.md](backend-needs.md).
+- [Listas con aspecto de tabla en escritorio (D17)] → Conservan la semántica de lista para no tocar las pruebas de comportamiento. Pasar a `<table>` real en Finca, Inventario y Ventas es posible, pero obliga a actualizar las pruebas de Playwright del proyecto `escritorio`.
+- [Bitácora sin movimientos manuales] → La bitácora usa labores, cosechas y ventas: los movimientos de inventario que generan ya aparecen como su registro, y el historial de movimientos es solo de administración. Los ajustes manuales quedan fuera hasta que la API ofrezca nombres de artículo en el movimiento.
 - [El saldo del movimiento es el del lote] → Cada cosecha entra en su lote, así que el historial muestra el saldo del lote, no el total del artículo. Pendiente en [backend-needs.md](backend-needs.md).
 - [Estados del ciclo aún abiertos en el PRD (`cosecha`/`completado`)] → Se muestran los diez estados del DDL. Si el acuerdo cambia, solo cambian el contrato y `domain/labels.ts`.
 - [La simulación de las pruebas puede divergir de la API real] → Reproduce solo las reglas que el frontend usa, tomadas del contrato y del código del perfil `integration`; la tarea 7.5 ejecuta el recorrido contra la API real.

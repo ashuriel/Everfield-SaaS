@@ -32,9 +32,20 @@ export function PageHeader({ title, eyebrow, description, back, actions }: PageH
   )
 }
 
-export function Card({ title, children, action }: { title?: string; children: ReactNode; action?: ReactNode }) {
+export function Card({
+  title,
+  children,
+  action,
+  tone,
+}: {
+  title?: string
+  children: ReactNode
+  action?: ReactNode
+  /** `aviso`: fondo crema, reservado para avisos y pendientes. */
+  tone?: 'aviso'
+}) {
   return (
-    <section className={styles.card} aria-label={title}>
+    <section className={styles.card} aria-label={title} data-tone={tone}>
       {title || action ? (
         <div className={styles.cardHeader}>
           {title ? <h2 className={styles.cardTitle}>{title}</h2> : <span />}

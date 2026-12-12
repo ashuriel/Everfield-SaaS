@@ -33,3 +33,38 @@ if (typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototy
     if (top.dispatchEvent(cancel)) top.close()
   })
 }
+
+/*
+ * Viewport de Vitest: 390 px (móvil). jsdom evalúa las media queries con 1024 px de
+ * ancho, que ya es escritorio; las pruebas de pantallas describen la composición móvil
+ * (mobile-first) y la de escritorio se comprueba en Playwright (proyecto `escritorio`).
+ * `globalThis.__VIEWPORT_WIDTH__` permite que una prueba pida otro ancho.
+ */
+declare global {
+  var __VIEWPORT_WIDTH__: number | undefined
+}
+
+function matchesQuery(query: string, width: number): boolean {
+  const toPx = (value: string, unit: string) => Number(value) * (unit === 'rem' || unit === 'em' ? 16 : 1)
+  return query.split(/\s+and\s+/).every((part) => {
+    const min = /min-width:\s*([\d.]+)(px|rem|em)/.exec(part)
+    if (min) return width >= toPx(min[1]!, min[2]!)
+    const max = /max-width:\s*([\d.]+)(px|rem|em)/.exec(part)
+    if (max) return width <= toPx(max[1]!, max[2]!)
+    return /prefers-reduced-motion:\s*reduce/.test(part) ? false : true
+  })
+}
+
+if (typeof window !== 'undefined') {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: matchesQuery(query, globalThis.__VIEWPORT_WIDTH__ ?? 390),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList
+}

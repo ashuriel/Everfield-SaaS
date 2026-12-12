@@ -266,7 +266,12 @@ function orgOne(): Tenant {
     ],
     consumptions: [{ inputId: 'in-1', movementId: 'mov-consumo-1', itemId: 'bal-fertilizante', quantity: { value: 2, unitId: um('saco') } }],
   })
-  t.costs.push({ id: 'cost-1', state: 'confirmado', data: { category: 'insumos', amount: 3700, currency: 'DOP', date: '2026-04-10T13:00:00Z', responsibleUserId: 'user-1', source: 'factura', cycleId: 'cycle-platano-2026' } })
+  // RD$ 3,700 en tres categorías (las de OperationalCosts del backend).
+  const cost = (id: string, category: string, amount: number) =>
+    t.costs.push({ id, state: 'confirmado', data: { category, amount, currency: 'DOP', date: '2026-04-10T13:00:00Z', responsibleUserId: 'user-1', source: 'factura', cycleId: 'cycle-platano-2026' } })
+  cost('cost-1', 'insumo', 2000)
+  cost('cost-1b', 'mano_obra', 1200)
+  cost('cost-1c', 'maquinaria', 500)
   t.buyers.push(
     { id: 'buyer-mercado', version: 1, data: { code: 'mercado_jarabacoa', name: 'Mercado de Jarabacoa', type: 'minorista', active: true } },
     { id: 'buyer-valle', version: 1, data: { code: 'comercial_valle', name: 'Comercial El Valle', type: 'mayorista', active: true } },
@@ -842,6 +847,11 @@ export function dashboard(t: Tenant, organizationId: string, cycleId: string | n
       ? { code: 'cost', value: round4(costs.reduce((sum, cost) => sum + (num(cost.data.amount) ?? 0), 0)), unit: 'DOP', formula: 'Cargos menos reversiones', sourceIds: costs.map((c) => c.id) }
       : { code: 'cost', value: null, unit: 'DOP', formula: 'Cargos menos reversiones', sourceIds: [], missing: 'sin_costos_confirmados' },
   )
+  const byCategory = new Map<string, typeof costs>()
+  for (const row of costs) byCategory.set(row.data.category, [...(byCategory.get(row.data.category) ?? []), row])
+  for (const [category, rows] of byCategory) {
+    totals.push({ code: 'costByCategory', value: round4(rows.reduce((sum, row) => sum + (num(row.data.amount) ?? 0), 0)), unit: 'DOP', formula: 'Cargos menos reversiones', sourceIds: rows.map((r) => r.id), category })
+  }
   for (const cycle of cycles) {
     const cycleCosts = t.costs.filter((cost) => cost.state === 'confirmado' && cost.data.cycleId === cycle.id)
     const cycleHarvests = t.harvests.filter((h) => h.state === 'confirmado' && h.data.harvestData.cycleId === cycle.id)

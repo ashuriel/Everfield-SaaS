@@ -7,12 +7,14 @@
  */
 :root {
   /* Fondos */
-  --color-bg-app: #fffdf9; /* papel */
-  --color-bg-surface: #ffffff;
-  --color-bg-subtle: #f6efe6; /* crema */
-  --color-bg-muted: #ece2d4;
-  --color-bg-dark: #3a2417; /* vaina */
-  --color-bg-brand-strong: #3a2417;
+  /* Marca y superficies (D18) */
+  --color-vaina: #3a2417; /* detalles y textos de marca */
+  --color-bg-app: #fafaf9; /* fondo de página */
+  --color-bg-surface: #ffffff; /* tarjetas, paneles y modales */
+  --color-bg-subtle: #f6efe6; /* crema: solo avisos y "Pide tu atención" */
+  --color-bg-muted: #f5f5f4; /* hover y deshabilitado */
+  --color-bg-dark: #1e1a17; /* carbón: barra oscura, bandas con surcos y carga */
+  --color-bg-brand-strong: var(--color-vaina);
 
   /* Texto */
   --color-text-primary: #2a1c14; /* tinta */
@@ -25,11 +27,11 @@
   --color-text-on-dark-muted: #ebd9c7; /* vaina clara */
 
   /* Bordes y foco */
-  --color-border-default: #e9dfd2; /* solo separadores decorativos (1.3:1) */
+  --color-border-default: #e7e5e4; /* borde de superficies y separadores (decorativo) */
   --color-border-strong: #d6c8b6;
   --color-border-input: #7a6a5e; /* 5.1:1 sobre papel */
-  --color-border-brand: #3a2417;
-  --color-focus-ring: #3a2417;
+  --color-border-brand: var(--color-vaina);
+  --color-focus-ring: var(--color-vaina);
 
   /* Acción */
   --color-action-primary: #c9361e; /* flamboyán */
@@ -53,6 +55,16 @@
   --color-chart-4: #c9361e;
   --color-chart-5: #8a5a33;
   --color-chart-highlight: #f2c14e; /* estandarte, solo sobre vaina */
+
+  /* Series categóricas (D18): orden fijo, sin rojo ni naranja (reservados para acciones,
+     enlaces y el margen). Validadas con el script de dataviz sobre blanco: todas ≥ 3:1;
+     morado y turquesa quedan en ΔE 6.2 para deuteranopia, legal solo con la separación
+     de 2 px y la leyenda con nombre e importe. */
+  --color-series-1: #3a6fb0; /* azul */
+  --color-series-2: #6a9a3a; /* hoja */
+  --color-series-3: #8b5ab0; /* morado */
+  --color-series-4: #008f9e; /* turquesa */
+  --color-series-5: #a8851a; /* oliva */
 
   /* Espaciado y radios (space-3, space-4, radius-md y radius-xl salen de Figma) */
   --space-1: 4px;
@@ -78,7 +90,15 @@
 
   /* Tipografía */
   --font-heading: 'Montserrat', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
+  /*
+   * Tipografía de interfaz (D2b, aplicada en D18): Atkinson Hyperlegible Next.
+   * Montserrat (--font-heading) queda solo para los títulos de página. Para volver a
+   * Inter basta con poner var(--font-inter) en --font-ui.
+   */
+  --font-inter: 'Inter', system-ui, sans-serif;
+  --font-atkinson: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --font-ui: var(--font-atkinson);
+  --font-body: var(--font-ui);
 
   --text-h1-size: 28px;
   --text-h1-line: 34px;
@@ -102,10 +122,10 @@
   --text-label-m-weight: 500;
   --text-caption-size: 14px;
   --text-caption-line: 20px;
-  --text-eyebrow-size: 13px;
-  --text-eyebrow-line: 18px;
-  --text-eyebrow-weight: 600;
-  --text-eyebrow-tracking: 0.04em;
+  /* Título de sección (D18): sustituye a la etiqueta en mayúsculas (eyebrow). */
+  --text-section-size: 18px;
+  --text-section-line: 24px;
+  --text-section-weight: 700;
   --text-numeric-l-size: 30px;
   --text-numeric-l-line: 36px;
   --text-numeric-l-weight: 700;

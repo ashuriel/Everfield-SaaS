@@ -14,7 +14,7 @@
   width: 56px;
   height: 56px;
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
   color: var(--color-text-brand);
 }
 

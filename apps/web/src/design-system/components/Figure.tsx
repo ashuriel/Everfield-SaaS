@@ -17,6 +17,8 @@ export interface FigureProps {
   qualifier?: string
   /** Cifra destacada sobre la banda vaina (estandarte). */
   onDark?: boolean
+  /** Cifra destacada en rojo (solo el margen). */
+  accent?: boolean
   size?: 'l' | 'm'
 }
 
@@ -41,13 +43,14 @@ export function Figure({
   missingReason,
   qualifier,
   onDark = false,
+  accent = false,
   size = 'l',
 }: FigureProps) {
   const formatted = formatValue(value, format, unit)
   const known = formatted !== null
 
   return (
-    <div className={[styles.figure, onDark ? styles.onDark : '', styles[size]].filter(Boolean).join(' ')}>
+    <div className={[styles.figure, onDark ? styles.onDark : '', accent ? styles.accent : '', styles[size]].filter(Boolean).join(' ')}>
       <p className={styles.label}>
         {label}
         {qualifier ? <span className={styles.qualifier}> · {qualifier}</span> : null}

@@ -7,12 +7,10 @@
 }
 
 .label {
-  font-size: var(--text-eyebrow-size);
-  line-height: var(--text-eyebrow-line);
-  font-weight: var(--text-eyebrow-weight);
-  letter-spacing: var(--text-eyebrow-tracking);
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
+  font-size: var(--text-label-m-size);
+  line-height: var(--text-label-m-line);
+  font-weight: 600;
+  color: var(--color-text-primary);
 }
 
 .qualifier {
@@ -75,6 +73,11 @@
 
 .onDark .value {
   color: var(--color-chart-highlight);
+}
+
+/* Cifra del margen: único dato en rojo (D18), 6.6:1 sobre blanco. */
+.accent .value {
+  color: var(--color-text-accent);
 }
 
 .onDark .missingTitle,

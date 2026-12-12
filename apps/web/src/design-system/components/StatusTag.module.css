@@ -1,4 +1,4 @@
-/* Sello de estado: estilo Eyebrow (Inter 600, 13 px, mayúsculas), borde fino. */
+/* Sello de estado: 14 px en negrita, mayúsculas y minúsculas normales, borde fino (D18). */
 .tag {
   display: inline-flex;
   align-items: center;
@@ -7,11 +7,9 @@
   padding: 2px var(--space-2);
   border: 1px solid currentColor;
   border-radius: var(--radius-sm);
-  font-size: var(--text-eyebrow-size);
-  line-height: var(--text-eyebrow-line);
-  font-weight: var(--text-eyebrow-weight);
-  letter-spacing: var(--text-eyebrow-tracking);
-  text-transform: uppercase;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -32,16 +30,16 @@
 
 .neutral {
   color: var(--color-text-secondary);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
 }
 
 .earth {
   color: var(--color-text-brand);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
 }
 
 .brand {
   color: var(--color-text-inverse);
-  background: var(--color-bg-dark);
-  border-color: var(--color-bg-dark);
+  background: var(--color-bg-brand-strong);
+  border-color: var(--color-bg-brand-strong);
 }

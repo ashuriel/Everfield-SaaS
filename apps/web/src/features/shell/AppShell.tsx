@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className={styles.topBar}>
         <div className={styles.topInner}>
           <Link to={home} className={styles.logo} aria-label="Everfield, inicio">
-            <Logo onDark />
+            <Logo />
           </Link>
           {/* Sin aria-label: el nombre accesible debe contener el texto visible (WCAG 2.5.3). */}
           <Link to={`${ORGANIZATIONS_PATH}?cambiar=1`} className={styles.org}>

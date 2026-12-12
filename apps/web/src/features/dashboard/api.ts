@@ -10,9 +10,10 @@ import { agricultureClient, unwrap } from '../../api/client.ts'
 import { queryKeys } from '../../api/queryClient.ts'
 import { CYCLE_STATUSES, known, type IndicatorKey } from '../../domain/contract.ts'
 import { CYCLE_STATUS_LABELS } from '../../domain/labels.ts'
-import type { DashboardView, IndicatorView } from '../../domain/models.ts'
+import type { CostSliceView, DashboardView, IndicatorView } from '../../domain/models.ts'
 import { formatQuantity, toNumber } from '../../lib/format.ts'
-import { fetchCycles, firstIndicator, loadCatalog, type S } from '../farm/api.ts'
+import { fetchCycles, firstIndicator, loadCatalog, type Catalog, type S } from '../farm/api.ts'
+import { costCategoryLabel } from './summary.ts'
 
 /** Motivos de `Indicator.missing` en español. */
 export const MISSING_REASONS: Readonly<Record<string, string>> = {
@@ -44,10 +45,34 @@ function indicator(key: IndicatorKey, dto: S['Indicator'] | null, fallbackReason
 
 const OPEN_STATES = new Set(['activo', 'en_cosecha'])
 
+/** Categorías con color propio, en orden fijo (D16); el resto se agrupa en «Otros gastos». */
+export const COST_CATEGORY_ORDER = ['insumo', 'mano_obra', 'maquinaria', 'combustible'] as const
+
+function costBreakdown(totals: S['Indicator'][]): CostSliceView[] {
+  const sums = new Map<string, number>()
+  for (const row of totals) {
+    if (row.code !== 'costByCategory' || row.unit !== 'DOP') continue
+    const value = toNumber(row.value)
+    if (value === null || value <= 0) continue
+    const key = (COST_CATEGORY_ORDER as readonly string[]).includes(row.category ?? '') ? row.category! : 'otros'
+    sums.set(key, (sums.get(key) ?? 0) + value)
+  }
+  return [...sums.entries()]
+    .map(([category, value]) => ({ category, label: costCategoryLabel(category), value }))
+    .sort((a, b) => b.value - a.value)
+}
+
+/** Datos opcionales para los pendientes del Inicio (cultivos e artículos de la organización). */
+export interface DashboardSources {
+  catalog?: Pick<Catalog, 'crops'>
+  items?: S['ResourceOfInventoryItem'][]
+}
+
 export function toDashboardView(
   report: S['AgriculturalReport'],
   cycles: S['CycleResponse'][],
   productItemIds: Set<string>,
+  sources: DashboardSources = {},
 ): DashboardView {
   const totals = report.totals
   const active = cycles
@@ -101,7 +126,17 @@ export function toDashboardView(
   }
 
   const status = active ? known(CYCLE_STATUSES, active.state, 'activo') : null
+  const productCrops = new Set((sources.items ?? []).flatMap((item) => (item.data && item.data.type !== 'insumo' && item.data.cropId ? [item.data.cropId] : [])))
+  const withoutCosts = cycles.filter(
+    (cycle) =>
+      OPEN_STATES.has(cycle.state) &&
+      totals.some((row) => row.code === 'costPerMarketableUnit' && row.cycleId === cycle.id && row.missing === 'sin_costos_confirmados'),
+  )
   return {
+    costBreakdown: costBreakdown(totals),
+    setupMissing: report.setup?.missingSteps ?? [],
+    cropsWithoutProduct: sources.items ? (sources.catalog?.crops ?? []).filter((crop) => !productCrops.has(crop.id)).map((crop) => crop.data.name) : [],
+    cyclesWithoutCosts: withoutCosts.map((cycle) => ({ id: cycle.id, name: cycle.data.name })),
     periodStart: report.filters.from,
     periodEnd: report.filters.to ?? report.generatedAt.slice(0, 10),
     activeCycle:
@@ -119,6 +154,11 @@ export function toDashboardView(
   }
 }
 
+/** Exportación del resumen de ciclos (GET reports/cycles/export, mismo origen, con la cookie de sesión). */
+export function cyclesExportHref(organizationId: string): string {
+  return `/api/v1/organizations/${encodeURIComponent(organizationId)}/reports/cycles/export?format=xlsx`
+}
+
 export function useDashboard(organizationId: string) {
   const queryClient = useQueryClient()
   return useQuery({
@@ -126,14 +166,14 @@ export function useDashboard(organizationId: string) {
     queryFn: async () => {
       const api = agricultureClient()
       const path = { organizationId }
-      const [report, cycles, items] = await Promise.all([
+      const [report, cycles, items, catalog] = await Promise.all([
         api.GET('/api/v1/organizations/{organizationId}/dashboard', { params: { path } }).then(unwrap),
         fetchCycles(organizationId),
         api.GET('/api/v1/organizations/{organizationId}/inventory/items', { params: { path } }).then(unwrap),
         loadCatalog(queryClient, organizationId),
       ])
       const products = new Set(items.filter((item) => item.data && item.data.type !== 'insumo').map((item) => item.id))
-      return toDashboardView(report, cycles, products)
+      return toDashboardView(report, cycles, products, { catalog, items })
     },
   })
 }

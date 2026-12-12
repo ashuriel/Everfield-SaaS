@@ -198,9 +198,24 @@ export interface IndicatorView {
   missingReason: string | null
 }
 
+export interface CostSliceView {
+  /** Categoría de costo de la API (insumo, mano_obra…) o `otros` para el resto agrupado. */
+  category: string
+  label: string
+  value: number
+}
+
 export interface DashboardView {
   periodStart: string | null
   periodEnd: string
   activeCycle: { id: string; name: string; statusLabel: string; plannedStartDate: string | null } | null
   indicators: Partial<Record<IndicatorKey, IndicatorView>>
+  /** Costos por categoría en DOP, de mayor a menor (indicador costByCategory). */
+  costBreakdown: CostSliceView[]
+  /** Pasos de `setup.missingSteps` que faltan (farm, productionUnit, crop). */
+  setupMissing: string[]
+  /** Cultivos sin producto de inventario: su cosecha no puede entrar al inventario. */
+  cropsWithoutProduct: string[]
+  /** Ciclos activos o en cosecha sin costos registrados. */
+  cyclesWithoutCosts: { id: string; name: string }[]
 }

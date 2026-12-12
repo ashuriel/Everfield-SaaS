@@ -15,16 +15,13 @@
 }
 
 .eyebrow {
-  font-size: var(--text-eyebrow-size);
-  line-height: var(--text-eyebrow-line);
-  font-weight: var(--text-eyebrow-weight);
-  letter-spacing: var(--text-eyebrow-tracking);
-  text-transform: uppercase;
+  font-size: var(--text-label-m-size);
+  line-height: var(--text-label-m-line);
+  font-weight: 600;
   color: var(--color-text-on-dark-muted);
 }
 
 .headline {
-  font-family: var(--font-heading);
   font-weight: 700;
   font-size: 1.75rem;
   line-height: 1.2;

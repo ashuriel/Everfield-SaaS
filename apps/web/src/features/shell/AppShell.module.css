@@ -57,11 +57,9 @@
 }
 
 .orgEyebrow {
-  font-size: var(--text-eyebrow-size);
-  line-height: var(--text-eyebrow-line);
-  font-weight: var(--text-eyebrow-weight);
-  letter-spacing: var(--text-eyebrow-tracking);
-  text-transform: uppercase;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: 600;
   color: var(--color-text-on-dark-muted);
 }
 
@@ -69,7 +67,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-family: var(--font-heading);
   font-weight: 700;
   font-size: var(--text-h3-size);
   overflow: hidden;
@@ -162,7 +159,7 @@
   right: 25%;
   height: 3px;
   border-radius: 0 0 3px 3px;
-  background: var(--color-bg-dark);
+  background: var(--color-bg-brand-strong);
 }
 
 .registerButton {
@@ -205,7 +202,7 @@
 
 .registerAction:hover {
   border-color: var(--color-border-brand);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
 }
 
 .registerIcon {
@@ -215,7 +212,7 @@
   width: 48px;
   height: 48px;
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
   color: var(--color-text-brand);
   flex-shrink: 0;
 }
@@ -303,7 +300,7 @@
   }
 
   .tab[aria-current='page'] {
-    border-bottom-color: var(--color-bg-dark);
+    border-bottom-color: var(--color-bg-brand-strong);
     color: var(--color-text-primary);
     font-weight: 700;
   }
@@ -313,7 +310,7 @@
   }
 
   .account {
-    background: var(--color-bg-dark);
+    background: var(--color-bg-brand-strong);
     color: var(--color-text-inverse);
   }
 

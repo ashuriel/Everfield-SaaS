@@ -29,11 +29,9 @@
 }
 
 .eyebrow {
-  font-size: var(--text-eyebrow-size);
-  line-height: var(--text-eyebrow-line);
-  font-weight: var(--text-eyebrow-weight);
-  letter-spacing: var(--text-eyebrow-tracking);
-  text-transform: uppercase;
+  font-size: var(--text-body-s-size);
+  line-height: var(--text-body-s-line);
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
@@ -56,8 +54,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border-default);
   border-radius: var(--radius-xl);
+  background: var(--color-bg-surface);
+}
+
+/* Aviso: el crema queda solo para avisos y "Pide tu atención" (D18). */
+.card[data-tone='aviso'] {
+  border-color: var(--color-border-strong);
   background: var(--color-bg-subtle);
 }
 
@@ -71,13 +76,11 @@
 }
 
 .cardTitle {
-  font-family: var(--font-body);
-  font-size: var(--text-eyebrow-size);
-  line-height: var(--text-eyebrow-line);
-  font-weight: var(--text-eyebrow-weight);
-  letter-spacing: var(--text-eyebrow-tracking);
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-section-size);
+  line-height: var(--text-section-line);
+  font-weight: var(--text-section-weight);
+  color: var(--color-text-primary);
 }
 
 .list {

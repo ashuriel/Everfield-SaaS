@@ -86,6 +86,12 @@ export const ICONS = {
     </>
   ),
   cerrar: <path d="M6 6l12 12M18 6 6 18" />,
+  descargar: (
+    <>
+      <path d="M12 4v11M7 10.5 12 15.5l5-5" />
+      <path d="M5 19.5h14" />
+    </>
+  ),
   org: (
     <>
       <rect x="5" y="3" width="14" height="18" rx="1" />

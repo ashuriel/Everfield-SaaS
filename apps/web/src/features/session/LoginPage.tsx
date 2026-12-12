@@ -8,6 +8,7 @@ import { Logo } from '../../components/Logo.tsx'
 import { Button } from '../../design-system/components/Button.tsx'
 import { Field } from '../../design-system/components/Field.tsx'
 import { Notice } from '../../design-system/components/Notice.tsx'
+import { Surcos } from '../../design-system/components/Surcos.tsx'
 import { useLogin, useSession, type Credentials } from './api.ts'
 import styles from './LoginPage.module.css'
 
@@ -97,20 +98,14 @@ export function LoginPage() {
   const traceId = failure && isApiError(failure.error) ? (failure.error.traceId ?? undefined) : undefined
 
   return (
-    <div className={styles.page}>
-      <section className={styles.band} aria-label="Everfield">
-        <Logo onDark />
-        <div className={styles.claim}>
-          <p className={styles.eyebrow}>Registro agrícola</p>
-          <p className={styles.headline}>
-            La actividad de hoy.
-            <br />
-            La huella de mañana.
-          </p>
-        </div>
-      </section>
-
+    <div className={`${styles.page} surcos-host`}>
+      <Surcos tono="claro" />
       <main className={styles.main}>
+        <div className={styles.card}>
+          <div className={styles.brand}>
+            <Logo size={40} />
+            <p className={styles.claim}>La actividad de hoy. La huella de mañana.</p>
+          </div>
         <form className={styles.form} onSubmit={submit} noValidate aria-labelledby="login-title">
           <h1 id="login-title" className={styles.title}>
             Iniciar sesión
@@ -171,6 +166,7 @@ export function LoginPage() {
           </Button>
           <p className={styles.help}>¿No tienes cuenta? Pídela a quien administra tu organización.</p>
         </form>
+        </div>
       </main>
     </div>
   )

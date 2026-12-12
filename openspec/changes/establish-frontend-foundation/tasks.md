@@ -70,6 +70,15 @@
 - [x] 8.5 Dejar MSW solo para pruebas y escenarios forzados (D9): modo `all` para Vitest y Playwright con el contrato real y los datos de `org-1` y `org-2`, modo `scenarios` por defecto en `npm run dev` y retirar `dev:mocks`. Verificar que `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` (sin MSW en `dist/`) y `npm run e2e` pasan.
 - [x] 8.6 Actualizar [backend-needs.md](backend-needs.md) (resueltas 5, 7, 8 y 9; nuevas 10 a 18) y el README. Verificar con `openspec validate establish-frontend-foundation --strict`.
 
+## 9. Mejora visual (solo presentación)
+
+- [x] 9.1 Implementar `<Surcos>`, `<Isotipo>` (con `src/assets/isotipo.svg` opcional), el login con tarjeta central sobre crema y la pantalla "Entrando a {organización}" con mínimo de 600 ms (D15). Verificar con Vitest los 40 surcos `aria-hidden` de 1.5 px, la flor por defecto y el `role="status"` con el progreso.
+- [x] 9.2 Componer el Inicio de escritorio (D16): banda con saludo, resumen y exportación; cuenta del ciclo, desglose de costos con paleta validada y ciclos en tabla; pendientes y bitácora. Verificar con Vitest a 1440 px y con axe en Playwright (`escritorio`).
+- [x] 9.3 Aprovechar el ancho en Finca y ciclos, Inventario y Ventas con `TableList` y panel de resumen (D17), sin cambiar la composición móvil. Verificar que `npm test` y `npm run e2e` pasan sin cambiar las pruebas de comportamiento.
+- [x] 9.4 Dejar la tipografía de interfaz detrás de `--font-ui` con Atkinson Hyperlegible Next declarada y sin aplicar (D2b). Verificado entonces con `--font-ui: var(--font-inter)`; la aplicó después la 9.5.
+
+- [x] 9.5 Aplicar marca y superficies (D18): isotipo entregado en logo, login, carga y favicon; carbón `#1E1A17` en superficies oscuras; tarjetas blancas con borde sobre `#FAFAF9`; Atkinson en la interfaz; títulos de sección sin eyebrow; rojo solo en acciones, enlaces y margen. Verificar con axe (Playwright), `npm test` y `npm run e2e`.
+
 ## Intervenciones
 
 | Estado | Responsable | Tarea y referencia | Acción | Verificación |

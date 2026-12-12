@@ -56,9 +56,10 @@ export function toBuyerView(dto: S['ResourceOfBuyer']): BuyerView | null {
   return { id: dto.id, name: dto.data.name, buyerTypeLabel: BUYER_TYPE_LABELS[type] }
 }
 
-export function useSales(organizationId: string) {
+export function useSales(organizationId: string, options: { enabled?: boolean } = {}) {
   const queryClient = useQueryClient()
   return useQuery({
+    enabled: options.enabled ?? true,
     queryKey: queryKeys.scoped(organizationId, 'sales'),
     queryFn: async () => {
       const api = agricultureClient()

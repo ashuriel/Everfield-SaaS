@@ -23,7 +23,7 @@
 }
 
 .app-button-link:hover {
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
 }
 
 .app-button-link[data-variant='primary'] {
@@ -70,4 +70,50 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+/* Página con panel lateral de resumen (D17): una columna en móvil, dos desde 1024 px. */
+.app-with-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.app-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.app-summary dl {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.app-summary dt {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  color: var(--color-text-secondary);
+}
+
+.app-summary dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--text-numeric-m-size);
+  line-height: var(--text-numeric-m-line);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 64rem) {
+  .app-with-aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .app-with-aside > .app-stack {
+    gap: var(--space-6);
+  }
 }

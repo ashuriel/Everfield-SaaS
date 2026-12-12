@@ -37,8 +37,13 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--font-heading);
+  font-family: var(--font-ui);
   color: var(--color-text-primary);
+}
+
+/* Montserrat solo en los títulos de página (D18). */
+h1 {
+  font-family: var(--font-heading);
 }
 
 h1 {
@@ -87,6 +92,8 @@ textarea {
 data,
 .tabular,
 td,
+th,
+dd,
 output {
   font-variant-numeric: tabular-nums;
 }
@@ -110,4 +117,11 @@ output {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Contenedor de <Surcos>: el patrón queda sobre el fondo y bajo el contenido. */
+.surcos-host {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
 }

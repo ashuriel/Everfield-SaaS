@@ -3,54 +3,26 @@ import { useActiveOrganization } from '../../app/organizationContext.ts'
 import { orgPath } from '../../app/paths.ts'
 import { ErrorState } from '../../components/ErrorState.tsx'
 import { Card, List, ListRow } from '../../components/Page.tsx'
-import { Figure } from '../../design-system/components/Figure.tsx'
 import { PageState } from '../../design-system/components/PageState.tsx'
 import { StatusTag } from '../../design-system/components/StatusTag.tsx'
 import { CYCLE_STATUS_TONES } from '../../domain/labels.ts'
-import type { IndicatorView } from '../../domain/models.ts'
 import { formatDate, unitLabel } from '../../lib/format.ts'
 import { openCycles, useCycles } from '../farm/api.ts'
+import { useIsDesktop } from '../../lib/useMediaQuery.ts'
 import { useDashboard } from './api.ts'
+import { HomeDesktop } from './HomeDesktop.tsx'
+import { IndicatorFigure } from './IndicatorFigure.tsx'
 import styles from './HomePage.module.css'
-
-function money(indicator: IndicatorView | undefined) {
-  return indicator?.unit === 'DOP'
-}
-
-function IndicatorFigure({
-  label,
-  indicator,
-  onDark,
-  size,
-}: {
-  label: string
-  indicator: IndicatorView | undefined
-  onDark?: boolean
-  size?: 'l' | 'm'
-}) {
-  const partial = indicator?.completeness === 'partial'
-  return (
-    <Figure
-      label={label}
-      value={indicator?.value ?? null}
-      format={money(indicator) ? 'money' : 'quantity'}
-      unit={money(indicator) ? undefined : indicator?.unit}
-      formula={indicator?.formula ?? undefined}
-      missingReason={indicator?.missingReason ?? 'El indicador no está disponible.'}
-      qualifier={partial ? `parcial: ${indicator?.missingReason ?? 'faltan datos'}` : undefined}
-      onDark={onDark}
-      size={size}
-    />
-  )
-}
 
 /** Inicio (M05, D03): ciclo activo y cifras del panel. */
 export function HomePage() {
   const { organization } = useActiveOrganization()
   const dashboard = useDashboard(organization.id)
   const cycles = useCycles(organization.id)
+  const desktop = useIsDesktop()
 
-  if (dashboard.isPending) return <PageState kind="loading" loadingLabel="Cargando el inicio…" />
+  // Se espera también a los ciclos para no pintar el Inicio en dos tiempos.
+  if (dashboard.isPending || cycles.isPending) return <PageState kind="loading" loadingLabel="Cargando el inicio…" />
   if (dashboard.isError) return <ErrorState error={dashboard.error} onRetry={() => dashboard.refetch()} retrying={dashboard.isFetching} />
 
   const { activeCycle, indicators } = dashboard.data
@@ -68,6 +40,8 @@ export function HomePage() {
       />
     )
   }
+
+  if (desktop) return <HomeDesktop view={dashboard.data} cycles={cycles.data ?? []} />
 
   const productionUnit = indicators.production?.unit
   const perUnit = productionUnit && productionUnit !== 'DOP' ? unitLabel(productionUnit, 1) : 'unidad'
@@ -110,7 +84,7 @@ export function HomePage() {
           <IndicatorFigure label={`Costo por ${perUnit} · RD$`} indicator={indicators.costPerUnit} />
         </Card>
         <Card>
-          <IndicatorFigure label="Margen · RD$" indicator={indicators.partialMargin} />
+          <IndicatorFigure label="Margen · RD$" indicator={indicators.partialMargin} accent />
         </Card>
       </div>
 

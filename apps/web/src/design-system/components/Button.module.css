@@ -54,7 +54,7 @@
 }
 
 .secondary:hover:not(:disabled, [aria-busy='true']) {
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
 }
 
 /* Peligro de contorno, para no confundirse con la acción principal. */
@@ -77,7 +77,7 @@
 }
 
 .text:hover:not(:disabled, [aria-busy='true']) {
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-muted);
 }
 
 .primary:disabled,
