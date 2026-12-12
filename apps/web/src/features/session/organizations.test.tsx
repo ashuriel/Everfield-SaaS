@@ -53,11 +53,11 @@ describe('guarda y cambio de organización', () => {
     const { router, queryClient } = renderApp('/o/org-1/cuenta')
     await screen.findByText('Finca Los Pinos', { selector: 'p' })
 
-    await user.click(screen.getByRole('link', { name: /Organización: Finca Los Pinos/ }))
+    await user.click(screen.getByRole('link', { name: /Organización.*Finca Los Pinos.*Cambiar de organización/ }))
     await user.click(await screen.findByRole('button', { name: /Cooperativa del Valle/ }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/o/org-2'))
-    await screen.findByRole('link', { name: /Organización: Cooperativa del Valle/ })
+    await screen.findByRole('link', { name: /Organización.*Cooperativa del Valle/ })
     expect(screen.queryByText(/Finca Los Pinos/)).toBeNull()
     expect(queryClient.getQueryCache().findAll({ queryKey: ['org', 'org-1'] })).toHaveLength(0)
   })

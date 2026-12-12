@@ -258,6 +258,7 @@ Cada `features/<dominio>/api.ts` expone hooks de TanStack Query que devuelven mo
 - [La simulación puede divergir de las reglas reales (merma, existencias, idempotencia)] → Las reglas simuladas se describen en cada operación del YAML para que el backend las confirme o corrija.
 - [La API de membresías no expone nombre ni usuario y solo admite añadir por ID] → Limitación aceptada del Alpha: la lista muestra el ID y el alta pide el ID. Pendiente en [backend-needs.md](backend-needs.md).
 - [Certificado HTTPS no exportado en una máquina] → Vite arranca por HTTP con un aviso, y el README de `apps/web` explica el paso.
+- [Pantallas agrícolas contra la API real] → Con `VITE_API_MOCKS=off` (o cualquier modo que deje pasar las rutas agrícolas al backend), las rutas de fincas, ciclos, inventario, ventas, labores y panel aún no existen en la API y responden 404. La aplicación muestra entonces el estado genérico "No encontrado o sin acceso", que sugiere un problema de permisos. **Mejora pendiente (no implementada en este cambio):** distinguir ese caso y mostrar un estado propio del tipo "Este módulo todavía no está conectado", sin "Cambiar de organización". La forma de detectarlo (lista de módulos conectados por configuración, o un tipo de problema específico del backend) queda por decidir con Backend cuando publique la API de la tarea 2.2 de `implement-functional-alpha`. Mientras tanto, la demostración usa `npm run dev` (modo `farm`) o `npm run dev:mocks`.
 
 ## Migration Plan
 

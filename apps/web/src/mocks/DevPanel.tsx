@@ -19,7 +19,7 @@ export function DevPanel({ mode }: { mode: MockMode }) {
   }
 
   return (
-    <details className={styles.panel}>
+    <details className={styles.panel} data-dev-panel>
       <summary className={styles.summary}>
         Simulación · {mode === 'all' ? 'todo' : 'agrícola'}
         {currentScenario() ? ` · ${SCENARIO_LABELS[currentScenario()!]}` : ''}

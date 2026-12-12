@@ -76,12 +76,33 @@ Cuentas de prueba del modo en memoria (con la contraseña configurada en el paso
 | `npm run typecheck` | Solo comprobación de tipos. | Disponible |
 | `npm run lint` | ESLint. | Disponible |
 | `npm test` | Pruebas de Vitest una vez (`npm run test:watch` para modo vigilancia). | Disponible |
-| `npm run e2e` | Pruebas de Playwright en móvil (390 × 844) y escritorio (1440 × 900). | Se configura en la tarea 7.1 |
+| `npm run e2e` | Pruebas de Playwright en móvil (390 × 844) y escritorio (1440 × 900). Arranca `dev:e2e` si no está en marcha. Ver "Pruebas de extremo a extremo". | Disponible |
 | `npm run api:types` | Genera los tipos de `src/api/generated/` desde `../../docs/openapi/identity-organizations.v1.yaml` (solo lectura) y `contracts/farm-operations.draft.yaml`. Los archivos generados se versionan. | Disponible |
 | `npm run api:check` | Falla si los tipos generados no corresponden a los contratos e indica cómo regenerarlos. | Disponible |
 | `npm run contract:check` | Valida el contrato borrador con Redocly, comprueba que cada operación declara 401, 403 y 404 y compara sus enums con las restricciones `CHECK` del DDL (`../../docs/db/sql`, solo lectura). | Disponible |
 
 TypeScript está fijado en `~6.0` porque `typescript-eslint` todavía no admite TypeScript 7.
+
+## Pruebas de extremo a extremo
+
+`npm run e2e` ejecuta `e2e/` en los proyectos `movil` y `escritorio`:
+
+- `arranque`: la aplicación pide iniciar sesión; barra inferior en móvil y barra superior en escritorio.
+- `recorrido`: login → organización `admin` → inicio → cosecha con merma → inventario → venta → lista de ventas e inventario descontado.
+- `miembros`: añadir `user-2`, cambiarle el rol y desactivarlo; en la organización `member`, sin "Miembros" y 403 por enlace directo.
+- `estados`: 401 en el inicio de sesión, sin organizaciones, 404 de organización ajena, 412 en la venta, sin conexión con el formulario conservado y revisión con axe (WCAG 2.2 AA, sin infracciones serias ni de contraste) del inicio de sesión, el inicio y miembros.
+
+Navegador: en Windows se usa Microsoft Edge instalado (`E2E_CANAL=msedge` por defecto; `E2E_CANAL=chrome` para Chrome). En otros sistemas, `npx playwright install chromium` una vez.
+
+**Contra la API real** (tarea 7.5): arranca la API con el perfil `integration` (ver "Arrancar con la API real"), cierra cualquier `npm run dev` y, en `apps/web`, sin escribir la contraseña en el historial:
+
+```powershell
+$env:E2E_API = 'real'; $env:E2E_USUARIO = 'productor.demo'; $env:E2E_CLAVE = Read-Host -MaskInput 'Contraseña'
+npm run e2e -- --grep "recorrido|miembros"
+Remove-Item Env:E2E_API, Env:E2E_USUARIO, Env:E2E_CLAVE
+```
+
+En ese modo Playwright arranca `npm run dev` (HTTPS, puerto 5173): identidad, organizaciones y miembros van a la API y lo agrícola sigue simulado. `miembros` escribe en la API de integración (añade y desactiva `user-2`), así que solo se repite tras reiniciarla. Los casos de `estados` y la comprobación de estructura se omiten porque dependen de las cuentas y escenarios simulados.
 
 ## Modos de simulación (`VITE_API_MOCKS`)
 
@@ -168,4 +189,23 @@ al pulsar "Descartar" o al cerrar sesión.
 
 ## Demostración
 
-Resultados de la verificación contra la API real (tarea 7.5): pendiente.
+Resultados de la verificación contra la API real (tarea 7.5): pendiente de ejecutar por el equipo.
+
+Prueba manual del inicio de sesión contra la API real (12 dic 2026, por el equipo): entra, muestra las dos organizaciones y Miembros funciona.
+
+Para completar la tarea 7.5, anotar aquí con fecha:
+
+1. Resultado de `E2E_API=real npm run e2e -- --grep "recorrido|miembros"` (ver "Pruebas de extremo a extremo").
+2. Prueba manual en Chrome por `https://localhost:5173` con DevTools abiertas:
+   - Application → Cookies: las cookies de sesión y antifalsificación llevan el prefijo `__Host-`, con `Secure` y `Path=/`.
+   - Network: `POST /api/v1/identity/login`, `POST /api/v1/identity/logout` y las escrituras de `/memberships` envían `X-CSRF-Token`.
+   - Network: `GET /api/v1/identity/session` responde con `Cache-Control: no-store`.
+
+Guion de la demostración (tarea 7.6):
+
+1. `npm run dev` con la API en el perfil `integration`: iniciar sesión, elegir organización, Cuenta → Miembros (añadir, cambiar rol).
+2. Mismo servidor: Inicio → Registrar cosecha con merma → "Ver la entrada por cosecha" → Registrar venta → Ventas → Inventario.
+3. Panel de simulación (abajo a la izquierda): mostrar `412` en una venta y `sin-conexion` con el formulario conservado.
+4. Entregar `contracts/farm-operations.draft.yaml` y `../../openspec/changes/establish-frontend-foundation/backend-needs.md` al líder de backend y registrarlo en KAN-29.
+
+Limitación conocida: con la API real sin simulación agrícola (`VITE_API_MOCKS=off`), las pantallas agrícolas muestran "No encontrado o sin acceso" porque esas rutas aún no existen en el backend (mejora pendiente en `design.md`, Risks).

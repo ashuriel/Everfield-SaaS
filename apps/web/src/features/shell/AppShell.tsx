@@ -81,12 +81,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link to={home} className={styles.logo} aria-label="Everfield, inicio">
             <Logo onDark />
           </Link>
-          <Link to={`${ORGANIZATIONS_PATH}?cambiar=1`} className={styles.org} aria-label={`Organización: ${organization.name}. Cambiar de organización`}>
-            <span className={styles.orgEyebrow}>Organización</span>
+          {/* Sin aria-label: el nombre accesible debe contener el texto visible (WCAG 2.5.3). */}
+          <Link to={`${ORGANIZATIONS_PATH}?cambiar=1`} className={styles.org}>
+            <span className={styles.orgEyebrow}>Organización</span>{' '}
             <span className={styles.orgName}>
               {organization.name}
               <Icon name="chevD" size={20} />
             </span>
+            <span className="visually-hidden">. Cambiar de organización</span>
           </Link>
           <nav className={styles.tabs} aria-label="Navegación principal">
             {SECTIONS.map((section) => (
