@@ -45,11 +45,33 @@ de origen, sin permitir saldos negativos (FR-033, FR-034, FR-035).
 - **WHEN** un usuario autorizado transfiere 5 kg disponibles de una ubicación a otra
 - **THEN** quedan vinculadas una salida y una entrada de 5 kg y se conserva el total del artículo
 
+### Requirement: Costos derivados de la confirmación de labores
+Al confirmar una labor, la API SHALL registrar junto con los consumos un
+único cargo por línea de mano de obra con `totalCost` positivo, por el total
+declarado en su moneda y con el ciclo de la labor si existe (FR-021, FR-034,
+FR-039). Un insumo sin precio SHALL afectar únicamente a las existencias.
+
+#### Scenario: Dos líneas con igual importe y reintento
+- **WHEN** se confirma una labor de un ciclo con dos cuadrillas de 500 DOP cada una y se reintenta la confirmación
+- **THEN** el ciclo acumula exactamente 1 000 DOP en dos cargos, cada uno vinculado a su línea original
+
+#### Scenario: Jornal sin total e insumo sin precio
+- **WHEN** se confirma una labor con solo horas y jornal de referencia y se consumen 2 kg de un insumo sin precio
+- **THEN** se conservan los datos de trabajo y se descuentan 2 kg sin generar cargos
+
+#### Scenario: Confirmación con saldo insuficiente
+- **WHEN** una labor con mano de obra por 500 DOP requiere más insumos de los disponibles
+- **THEN** la labor queda sin confirmar y se conservan intactos los saldos y los costos
+
 ### Requirement: Costos operativos por ciclo
 La API SHALL vincular cada costo operativo a una labor, ciclo o unidad con
 categoría, importe, moneda, fecha, responsable y fuente (FR-039, FR-040).
 SHALL calcular el «Costo por unidad comercializable» por ciclo y moneda con
-los costos operativos netos y las cosechas confirmadas (FR-041).
+los costos operativos netos atribuidos al ciclo y sus cosechas confirmadas (FR-041).
+
+#### Scenario: Costo de unidad sin ciclo
+- **WHEN** se registra un costo de la unidad o se confirma una labor sin ciclo en una unidad con un único ciclo activo
+- **THEN** el costo permanece en la unidad y se excluye del indicador hasta que tenga un ciclo explícito
 
 #### Scenario: Cantidad comercializable como denominador
 - **WHEN** un ciclo tiene costos netos de 850 DOP y de los 100 kg producidos hay 85 kg comercializables
@@ -75,9 +97,23 @@ con historial consultable (FR-045, FR-046).
 
 ### Requirement: Integridad de las operaciones
 Las operaciones vinculadas SHALL mantener la consistencia de saldos y registros históricos al fallar, reintentarse o corregirse.
+Las rutas nuevas de 3.3 SHALL usar `Idempotency-Key` en comandos de efecto
+único y `ETag` e `If-Match` para controlar la versión de recursos existentes.
+
+#### Scenario: Edición concurrente en una ruta nueva
+- **WHEN** una persona envía en `If-Match` el `ETag` de una venta en borrador que otra persona ya modificó
+- **THEN** la API rechaza la edición y conserva la versión más reciente
+
+#### Scenario: Compatibilidad con la edición de ciclos de 2.2
+- **WHEN** un cliente de 2.2 envía una versión obsoleta en el cuerpo al editar un ciclo
+- **THEN** la API conserva la respuesta 409 y mantiene el ciclo sin cambios
+
+#### Scenario: Compatibilidad con la confirmación de labores de 2.3
+- **WHEN** un cliente de 2.3 confirma una labor con `version` e `idempotencyKey` en el cuerpo
+- **THEN** la API mantiene el contrato de confirmación sin exigir los encabezados nuevos de 3.3
 
 #### Scenario: Reintento de una confirmación
-- **WHEN** un usuario autorizado reintenta la misma operación en la misma organización con la misma clave y el mismo contenido
+- **WHEN** un usuario autorizado repite una confirmación exitosa en la misma organización con la misma clave, recurso, versión original y contenido
 - **THEN** obtiene el resultado anterior sin duplicar movimientos, costos ni ventas
 
 #### Scenario: Reutilización de clave con contenido distinto

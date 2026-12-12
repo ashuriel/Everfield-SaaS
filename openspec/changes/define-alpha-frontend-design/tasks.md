@@ -49,8 +49,14 @@
 ## 6. Acuerdos con el backend
 
 - [ ] 6.1 Enviar a Xintao la tabla de Necesidades del frontend hacia el backend y acordar el contrato de los dominios 2 y 3.
+  - Verificar los cargos automáticos por labor y los costos sin ciclo en el detalle de unidad (FR-021, FR-039–041). Distinguir los encabezados de las rutas nuevas de los campos de las rutas de 2.2 y 2.3 según [KAN-26](../implement-functional-alpha/design.md#revisión-contractual-de-la-tarea-31).
 - [ ] 6.2 Acordar dónde vive el frontend en el repositorio (carpeta, nombre) y configurar en desarrollo un proxy que lleve `/api/v1` a `https://localhost:7230`, para mantener el mismo origen.
-- [ ] 6.3 Con Backend, completar la tarea 5.3 de `establish-backend-foundation` (reescritura en Vercel Preview) y verificar cookies, encabezado CSRF y ausencia de caché.
+- [ ] 6.3 Con Backend, completar la [tarea 5.3 de la base backend](../establish-backend-foundation/tasks.md#5-integración-y-entrega) y verificar cookies, encabezado CSRF y ausencia de caché.
+
+| Estado | Responsable | Tarea y referencia | Acción | Verificación |
+| --- | --- | --- | --- | --- |
+| Pendiente | Xintao · Tech Lead | 6.1 · KAN-28 | Revisar con Luis las [necesidades de sesión y permisos](design.md#necesidades-del-frontend-hacia-el-backend) frente al [OpenAPI vigente](../../../docs/openapi/identity-organizations.v1.yaml). | Registrar qué campos para nombre visible, permisos efectivos y creación de organizaciones cubre el contrato y cuáles requieren acuerdo. |
+| Pendiente | Luis · Frontend | 6.1 · KAN-26 | Contrastar las pantallas con los acuerdos de [operación](../implement-functional-alpha/tasks.md#persistencia-y-operación) y [transacciones](../implement-functional-alpha/tasks.md#transacciones-y-costos). | Verificar selección de ciclo y unidad, cosecha final, cargos sin ciclo, indicador por unidad comercializable y tratamiento de conflictos con QA. |
 
 ## 7. Cierre
 

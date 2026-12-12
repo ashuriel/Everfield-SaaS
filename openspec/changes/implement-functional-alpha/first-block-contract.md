@@ -67,10 +67,9 @@ y lo permite al completarla si el actor tiene los permisos requeridos.
 
 ## Dependencias de la migración
 
-Coordinar con Xintao y el DBA el dato `expectsHarvest`, la asignación del
-rol `farm_manager`, el permiso de reapertura por finca, la revocación y su
-auditoría. Estos elementos aún no están en la migración inicial. Integrar
-la sesión agrícola con los permisos vigentes de PostgreSQL y los mapeos de
-2.1. El trigger de PostgreSQL debe ser la única fuente de eventos persistentes.
+La [tarea 2.1](tasks.md#persistencia-y-operación) identifica qué debe revisar
+Eduardo en el esquema y qué debe mapear Xintao en EF Core. La revisión de
+1.3 está cerrada. Para integrar la sesión agrícola con PostgreSQL, comprobar
+los permisos vigentes y usar el trigger como única fuente de eventos persistentes.
 
 `fincas`, `unidades_productivas`, `cultivos` y `ciclos_produccion` hacen referencia a `lotes_importacion`, que a su vez depende de `adjuntos`. Incorporar primero esas dependencias y los catálogos `estandares_medida` y `unidades_medida`. Aplicar después las entidades agrícolas, las tablas de asociación y los eventos de estado con sus triggers. Preparar semillas y permisos del bloque en la misma secuencia incremental de EF Core.

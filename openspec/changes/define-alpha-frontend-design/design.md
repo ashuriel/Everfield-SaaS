@@ -6,7 +6,7 @@ El Functional Alpha demuestra que un productor puede crear su operación, regist
 
 Cliente inicial según el PRD: productor individual de operación pequeña que produce y vende. Quién usa la aplicación a diario (dueño en el celular frente a un encargado de finca) no está definido en los documentos; el PRD modela los roles Owner, Farm Manager y Field Operator. El diseño asume el dueño como persona principal y prevé que un encargado registre labores y cosechas con permisos limitados.
 
-El backend publica hoy solo identidad y organizaciones (6 rutas, solo en Development con datos en memoria). Las fincas, ciclos, labores, cosechas, inventario, costos y ventas tienen modelo de datos (39 tablas) pero no API.
+La [API de identidad y organizaciones](../../../docs/openapi/identity-organizations.v1.yaml) admite PostgreSQL. La [API agrícola de 2.2 y 2.3](../../../docs/openapi/agriculture.v1.json) permite probar estructura, ciclos y labores en memoria en Development. Consultar las [dependencias de persistencia](../implement-functional-alpha/tasks.md#persistencia-y-operación) antes de integrar estas rutas con datos persistentes.
 
 ## Goals / Non-Goals
 
@@ -74,28 +74,28 @@ Las respuestas de sesión y de datos autenticados no se almacenan en caché comp
 
 ### Contrato primero
 
-Mientras no exista la API de los dominios 2 y 3, el frontend consume un contrato OpenAPI acordado con el backend y respuestas simuladas tipadas. Los tipos se generan del contrato.
+El frontend genera los tipos desde OpenAPI. Para las operaciones aún no disponibles, usa respuestas simuladas tipadas según el contrato acordado con Backend.
 
 ## Necesidades del frontend hacia el backend
 
 | # | Necesidad | Motivo |
 |---|-----------|--------|
 | 1 | Nombre visible de la persona en la sesión | Encabezado y menú de cuenta; hoy la sesión solo devuelve `userId` |
-| 2 | Lista de permisos efectivos en cada organización | Ocultar secciones y acciones; hoy el rol es solo `admin` o `member` |
+| 2 | Lista de permisos efectivos en cada organización | Mostrar acciones según el alcance autorizado. El rol `farm_manager` y sus asignaciones por finca están disponibles en la demo local. |
 | 3 | Indicar en la sesión si la cuenta puede crear organizaciones | Mostrar u ocultar "Crear organización"; el alta ya existe en el contrato del backend, pero la sesión no expone esta capacidad |
 | 4 | Endpoints de fincas, unidades, cultivos y ciclos | Estructura agrícola y ciclos |
 | 5 | Endpoints de labores, insumos, costos e incidencias con adjuntos | Registro de campo |
 | 6 | Endpoints de cosecha, inventario y movimientos | Cosecha → stock |
 | 7 | Endpoints de compradores y ventas | Venta simple |
 | 8 | Indicadores calculados con fórmula, período y completitud | Panel explicable |
-| 9 | Clave de idempotencia y ETag/If-Match en escrituras | Reintentos y conflictos; la idempotencia, los adjuntos y la importación quedaron fuera de la primera migración (ocho tablas) y llegan con sus módulos |
+| 9 | Control de versiones y reintentos según [KAN-26](../implement-functional-alpha/design.md#revisión-contractual-de-la-tarea-31) | Las rutas nuevas de 3.3 usan `Idempotency-Key` en operaciones de efecto único y `ETag`/`If-Match` para versiones. En 2.2 y 2.3 se mantienen los campos del cuerpo según OpenAPI. |
 | 10 | Importación tabular con previsualización | Alta |
 | 11 | Reescritura de Vercel en Preview (tarea 5.3 pendiente) | Mismo origen y cookies |
 
 ## Risks / Trade-offs
 
 - **Tiempo:** una semana para diseñar y construir. Mitigación: corte de demostración y diseño de las pantallas del recorrido principal con todos sus estados antes que el resto.
-- **Backend sin API de dominio:** el prototipo no puede apoyarse en datos reales. Mitigación: contrato primero y datos simulados.
+- **Integración agrícola pendiente.** Distinguir los recorridos simulados, los verificados contra la demo en memoria y los validados con persistencia.
 - **Identidad visual abierta:** riesgo de retrabajo. Mitigación: tokens en variables.
 - **Alcance del PRD frente a la semana disponible:** el PRD marca 34 requisitos para el Alpha. Se diseña el recorrido principal completo y las demás pantallas a nivel de wireframe.
 

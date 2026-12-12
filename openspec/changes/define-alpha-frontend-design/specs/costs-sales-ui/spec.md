@@ -10,9 +10,13 @@ Mostrar cuánto cuesta producir y cuánto se vendió, de forma descriptiva y sin
 
 La interfaz SHALL permitir registrar un costo con categoría (insumo, mano de obra, maquinaria, combustible, transporte, servicios, mantenimiento u otro), importe, fecha y vínculo a una actividad, ciclo o unidad.
 
-#### Scenario: Costo ligado a un ciclo
-- **WHEN** la persona registra un costo
-- **THEN** debe elegir al menos un ciclo, actividad o unidad y la interfaz lo muestra en el detalle de ese ciclo
+#### Scenario: Cargo automático de una labor con ciclo
+- **WHEN** se confirma una labor con ciclo e importes totales de mano de obra
+- **THEN** el detalle del ciclo muestra los cargos una sola vez con su labor de origen sin pedir que se vuelvan a registrar
+
+#### Scenario: Costo de unidad sin ciclo
+- **WHEN** se registra un costo exclusivo de la unidad o se genera a partir de una labor sin ciclo
+- **THEN** el detalle de la unidad muestra el costo e indica que queda fuera del cálculo por ciclo hasta que se asigne uno
 
 ### Requirement: Etiquetado no contable
 

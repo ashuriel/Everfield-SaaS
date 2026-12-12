@@ -48,6 +48,9 @@ se verifica contra el documento generado por el host.
 
 ### Labores e insumos (tarea 2.3)
 
+Las [intervenciones de 2.1–2.4](tasks.md#persistencia-y-operación) separan el
+trabajo de esquema, mapeo y verificación de estas reglas.
+
 - Reutilizar la sesión agrícola, los permisos y la configuración mínima de 2.2.
   La unidad es obligatoria. Cuando se indique ciclo, resolver la pareja
   ciclo–unidad y comprobar el acceso a todas sus fincas. En PostgreSQL
@@ -99,13 +102,30 @@ y [vistas](../../../docs/db/sql/04_vistas_y_privilegios.sql).
   neto del ciclo en cada moneda entre la cantidad comercializable de sus
   cosechas confirmadas. Se excluyen rechazos y mermas. La fórmula coincide
   con `v_resumen_economico_ciclo`.
+- **FR-021, FR-034 y FR-039.** Al confirmar la labor en 3.3, crear un cargo
+  por línea de mano de obra con importe total positivo en su moneda. El total
+  declarado ya incluye a la cuadrilla. Las horas y el jornal por sí solos
+  quedan como referencia. Un insumo sin precio solo descuenta existencias.
+- **FR-039–041.** Heredar el ciclo de la labor cuando exista. Si la labor
+  carece de ciclo o el costo solo está vinculado a la unidad, conservar el
+  cargo en la unidad y excluirlo del indicador hasta que se le asigne un
+  ciclo explícitamente. La vista `v_resumen_economico_ciclo` solo agrega
+  costos con ciclo informado.
+
+#### Alcance HTTP confirmado por el Systems Architect el 12 de diciembre de 2026
+
+En las rutas nuevas de 3.3, usar `Idempotency-Key` para comandos de efecto
+único y `ETag`/`If-Match` para el control de versión de recursos existentes.
+Conservar el [contrato de 2.2 y 2.3](../../../docs/openapi/agriculture.v1.json)
+con `version` en el cuerpo, 409 por versión obsoleta e `idempotencyKey` en la
+confirmación de labores. La validación técnica conjunta permanece pendiente.
 
 #### Límites de transacción propuestos para revisión
 
 | Operación | Efectos que se guardan juntos | Corrección |
 | --- | --- | --- |
 | Cosecha (FR-026–029) | Validar el total reportado contra los lotes y la clasificación de cada lote. Pasar de borrador o pendiente de aprobación a confirmado y registrar una entrada por lote con cantidad comercializable positiva. | Para anular, comprobar disponibilidad y revertir las entradas vinculadas. Si falta saldo, conservar la cosecha y todos sus movimientos. |
-| Inventario y labor (FR-032–035) | Registrar movimiento y saldo anterior y posterior. Confirmar la labor junto con un consumo por línea de insumo. Una transferencia enlaza salida y entrada. | Conservar el movimiento original y vincular un ajuste autorizado o una reversión única con motivo. |
+| Inventario y labor (FR-021, FR-032–035, FR-039) | Confirmar la labor, los consumos por línea con saldo anterior y posterior y los cargos de mano de obra en una sola transacción. Una transferencia enlaza salida y entrada. | Conservar el movimiento original y vincular un ajuste autorizado o una reversión única con motivo. |
 | Costos (FR-039–041) | Confirmar el cargo con su origen y moneda. Contabilizar una sola vez cada movimiento que origine un costo. | Conservar el cargo revertido y su contrapartida negativa para calcular el neto. |
 | Venta simple (FR-044–046) | Pasar de borrador a confirmado con comprador, importes y una salida por detalle de inventario. El comprobante es interno y no fiscal. | Cancelar la venta y revertir sus salidas en la misma operación. |
 
@@ -115,25 +135,67 @@ Guardar estado, versión, movimientos, auditoría y resultado de idempotencia en
 la misma transacción. Un fallo revierte el conjunto. La unicidad por origen
 protege también frente a dos solicitudes con claves distintas.
 
-#### Pendientes con Xintao y el DBA
+#### Propuesta para Xintao y Eduardo · pendiente de validación
 
-- **Origen y clasificación.** El DDL permite omitir unidad, asignación de
-  cultivo y disposición de merma. Acordar cómo reforzar las validaciones de
-  FR-026 y FR-028 en el servicio y la migración. La vista de costos solo
-  incluye filas con ciclo explícito. Acordar cómo conservarlo en los cargos
-  derivados de labores sin atribuir a un ciclo arbitrario los costos de una unidad.
-- **Precisión.** Comparar las conversiones de 2.3 con el factor de seis
-  decimales del lote. KAN-23 propone redondear a cuatro decimales por lote
-  tras convertir a la unidad de inventario. En ventas, redondear cantidad
-  por precio a cuatro decimales antes del descuento de línea y aplicar el
-  descuento general una vez sobre la suma. Validar casos límite y reversiones
-  por el importe y la cantidad originales.
-- **Contrato HTTP.** La [demo de 2.3](../../../docs/openapi/agriculture.v1.json)
-  recibe `idempotencyKey` y `version` en el cuerpo. KAN-23 prevé
-  `Idempotency-Key` por organización y operación con hash de solicitud, y
-  `ETag`/`If-Match` sobre `version_fila`. Acordar la compatibilidad con la
-  demo y el conflicto de versión con frontend y QA. KAN-23 documenta 409 y
-  [KAN-28](../define-alpha-frontend-design/specs/app-shell-navigation/spec.md) espera 412.
+Registrar cada resolución en [transacciones y costos](tasks.md#transacciones-y-costos).
+Las decisiones del PO y del Systems Architect anteriores se mantienen vigentes.
+
+**Origen de cosecha.** Las claves foráneas actuales comprueban cada referencia
+por separado y admiten unidad y asignación nulas. Proponemos que el servicio
+resuelva la asignación única o valide la elegida en policultivo y derive de
+ella unidad, ciclo y finca. Revisar en 3.2 cómo impedir combinaciones
+incoherentes en PostgreSQL. Exigir causa y disposición ante rechazo o merma
+tanto en el servicio como en la base. Hoy el DDL solo exige la causa.
+
+**Precisión y reversión.** Usar las razones del [catálogo](../../../docs/db/sql/05_catalogos_semilla.sql)
+para convertir unidades compatibles. Redondear una vez por línea o lote a cuatro
+decimales, con empates alejados de cero, y sumar después. Con 1 000 lb la
+razón exacta da 453,5924 kg. El factor del lote a seis decimales da 453,5920 kg.
+Proponemos conservar la razón utilizada para que el cálculo sea reproducible.
+Rechazar una conversión positiva que quede en cero y un saco sin equivalencia
+definida si se pretende convertirlo a masa.
+
+En ventas, calcular `redondear(cantidad × precio, 4) − descuento de línea`
+y aplicar el descuento general una vez a la suma. Para 1,2345 × 5,5 el importe
+previo a descuentos es 6,7898. Revertir la cantidad o el importe registrado
+con signo opuesto, sin recalcular con precios o factores posteriores. Validar
+saldo y unicidad de la reversión para todas las líneas antes de aplicarla.
+
+**Costos de labores.** El DDL vincula el cargo a la labor y carece de una
+referencia a la línea de mano de obra. Validar para 3.2 una clave foránea a
+`mano_obra_labor` por organización e identificador de línea y un índice único
+para los cargos derivados de esa línea. Las reversiones deben poder vincularse
+al cargo original. Dos cuadrillas con igual nombre e importe siguen siendo
+dos líneas distintas.
+
+**Compradores (FR-044).** Para 3.2 proponemos alta, consulta, edición y
+desactivación por organización. Código único en la organización y nombre
+visible obligatorios. Si se informa identificación operativa, exigir tipo y
+número juntos. Admitir contacto y condiciones comerciales. La desactivación
+conserva las ventas históricas e impide seleccionar al comprador en ventas nuevas.
+
+**Conflictos HTTP.** El [modelo de datos de KAN-23](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md)
+propone 409 para ediciones concurrentes. El [contrato de persistencia](../../../docs/db/KAN-23_Contrato_Persistencia_Backend.md)
+y [KAN-28](../define-alpha-frontend-design/specs/app-shell-navigation/spec.md)
+coinciden en 412 cuando falla `If-Match`. Ambos documentos de KAN-23 son v1.0
+del 4 de diciembre de 2026 y están pendientes de acuerdo. Validar con Xintao,
+frontend y QA la propuesta de devolver 412 cuando falle `If-Match` y 409
+para inventario insuficiente, estado incompatible o clave reutilizada con
+otro contenido. Explicar cada causa con Problem Details.
+
+**Reintentos.** Revisar permisos antes de devolver un resultado guardado.
+Reservar la clave por organización y operación, con una huella SHA-256 del
+recurso, la versión solicitada y el contenido normalizado. En un reintento
+idéntico, recuperar el resultado antes de comparar la versión actual. Una
+confirmación exitosa ya habrá cambiado esa versión. Otra solicitud con la misma
+clave y distinto contenido produce 409. Con otra clave, la unicidad por origen
+debe seguir impidiendo una segunda entrada, salida, reversión o cargo.
+
+El [DDL de identidad](../../../docs/db/sql/01_dominio1_identidad_multitenant.sql)
+propone siete días para la expiración y el SAD deja el plazo abierto. Separar
+la vigencia de la respuesta del historial de la operación. Las referencias
+`ON DELETE RESTRICT` del dominio 3 impiden borrar claves vinculadas. Acordar
+con el DBA la conservación de la referencia y la depuración del cuerpo de respuesta.
 
 ## Risks / Trade-offs
 
