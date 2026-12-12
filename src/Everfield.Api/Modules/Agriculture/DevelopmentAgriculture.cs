@@ -42,12 +42,17 @@ internal sealed class DevelopmentAgriculture : IAgriculturalSession
     {
         var measures = StandardMeasures();
         Guid Measure(string code) => measures.Single(m => m.Code == code).Id;
-        return new AgriculturalData(measures, () =>
-        [
-            new(Guid.CreateVersion7(), "Abono de prueba", Measure("kg"), 100m),
-            new(Guid.CreateVersion7(), "Agua de prueba", Measure("l"), 500m),
-            new(Guid.CreateVersion7(), "Bandeja de prueba", Measure("unidad"), 20m)
-        ]);
+        var data = new AgriculturalData(measures);
+        void AddSupply(string sku, string name, string unit, decimal amount)
+        {
+            var id = Guid.CreateVersion7();
+            data.Transactions.Items.Add(id, new(id, 1, new(sku, name, "insumo", "demo", Measure(unit))));
+            data.InitialStock.Add((id, amount));
+        }
+        AddSupply("demo_abono", "Abono de prueba", "kg", 100m);
+        AddSupply("demo_agua", "Agua de prueba", "l", 500m);
+        AddSupply("demo_bandeja", "Bandeja de prueba", "unidad", 20m);
+        return data;
     }
 
     // KAN-23. Each organization owns its own copies, including the Dominican units.

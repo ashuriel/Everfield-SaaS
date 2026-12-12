@@ -127,6 +127,8 @@ public sealed partial class AgricultureTests : IAsyncLifetime
         using var browser = postgres.GetTestClient();
         var paths = (await browser.GetFromJsonAsync<JsonObject>("/openapi/v1.json"))!["paths"]!.AsObject();
         Assert.False(paths.ContainsKey("/api/v1/organizations/{organizationId}/farms"));
+        Assert.DoesNotContain(paths, p => p.Value!.AsObject().Any(op =>
+            op.Value!["tags"]?[0]?.GetValue<string>() == "Agriculture"));
     }
 
     [Fact]

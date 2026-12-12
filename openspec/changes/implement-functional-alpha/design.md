@@ -197,6 +197,24 @@ la vigencia de la respuesta del historial de la operación. Las referencias
 `ON DELETE RESTRICT` del dominio 3 impiden borrar claves vinculadas. Acordar
 con el DBA la conservación de la referencia y la depuración del cuerpo de respuesta.
 
+### API local de transacciones (3.3)
+
+El PO autorizó usar provisionalmente la revisión de 3.1 en Development.
+PostgreSQL sigue pendiente de 3.2. Las [intervenciones técnicas](tasks.md#transacciones-y-costos)
+se mantienen abiertas. El catálogo es organizacional. Cada finca tiene su
+ubicación inicial y saldos separados por artículo, ubicación y lote. La demo
+registra las cantidades iniciales de 2.3 como entradas. En `activity-inputs`
+el identificador selecciona un saldo concreto. Una línea equivale a un lote
+y un movimiento. La venta también exige saldo y obtiene el ciclo desde el lote.
+
+Las operaciones usan la sesión y el bloqueo de membresía existentes. Preparar
+los movimientos y cargos antes de publicar los cambios. Los registros y
+respuestas de reintento solo duran hasta reiniciar el proceso. Cada escritura
+comprueba permisos incluso al recuperar una respuesta. Los comandos POST
+nuevos usan `Idempotency-Key` y las modificaciones de recursos existentes
+requieren el `ETag` leído en `If-Match`. Se usa 412 si la versión cambió y
+409 para conflictos de negocio. Mantener los contratos de 2.2 y 2.3.
+
 ## Risks / Trade-offs
 
 - El DDL completo y la base ya migrada tienen distintos puntos de partida. Probar desde cero y desde la línea base antes de aplicar en Neon.

@@ -6,7 +6,7 @@ internal sealed partial class AgriculturalOperations
     // article's base unit. In particular a generic sack has no mass conversion.
     private IResult? ValidateInputs(ActivityData draft, FieldActivity? previous, out decimal[] quantities)
     {
-        var stock = data.FarmSupplies[data.Units[draft.UnitId].FarmId];
+        var stock = ActivitySupplies(data.Units[draft.UnitId].FarmId);
         var inputs = draft.Inputs ?? [];
         quantities = new decimal[inputs.Length];
         var existing = previous?.Data.Inputs?.Select(line => line.Id).ToHashSet();
@@ -19,21 +19,8 @@ internal sealed partial class AgriculturalOperations
             if (line.Id is Guid id && existing?.Remove(id) != true)
                 return Invalid(field, "La línea debe pertenecer a esta labor y no repetirse.");
             var item = stock.SingleOrDefault(s => s.Id == line.ItemId);
-            if (item is null || Measure(quantity.UnitId) is not { } from) return Missing();
-            var to = Measure(item.UnitId)!;
-            if (from.Id == to.Id)
-            {
-                quantities[i] = quantity.Value;
-                continue;
-            }
-            if (from.Dimension != to.Dimension || from.Numerator is null || from.Denominator is null ||
-                to.Numerator is null || to.Denominator is null)
-                return Invalid(field, "La unidad no es compatible con el insumo.");
-            decimal converted = quantity.Value * from.Numerator.Value / from.Denominator.Value
-                * to.Denominator.Value / to.Numerator.Value;
-            quantities[i] = decimal.Round(converted, 4, MidpointRounding.AwayFromZero);
-            if (quantities[i] <= 0 || !FitsNumeric(quantities[i]))
-                return Invalid(field, "La cantidad convertida queda fuera del rango de inventario.");
+            if (item is null) return Missing();
+            if (ConvertStock(quantity, item.UnitId, field, out quantities[i]) is { } error) return error;
         }
         return null;
     }
@@ -64,24 +51,16 @@ internal sealed partial class AgriculturalOperations
         if (ValidateInputs(draft, activity, out var converted) is { } inputError) return inputError;
 
         // Stage all debits before publishing any of them under the session lock.
-        var farm = data.Units[draft.UnitId].FarmId;
-        var stock = data.FarmSupplies[farm];
-        var next = stock.ToArray();
+        var batch = NewBatch();
         var inputs = draft.Inputs ?? [];
         var movements = new ActivityConsumption[inputs.Length];
         for (int i = 0; i < inputs.Length; i++)
         {
             var line = inputs[i];
-            int index = Array.FindIndex(next, item => item.Id == line.ItemId);
-            var item = next[index];
-            if (item.Available < converted[i])
-                return TypedResults.Problem(statusCode: 409, detail: $"Existencias insuficientes para {item.Name}.",
-                    extensions: new Dictionary<string, object?>
-                    {
-                        ["itemId"] = item.Id, ["available"] = new Quantity(stock[index].Available, item.UnitId)
-                    });
-            next[index] = item with { Available = item.Available - converted[i] };
-            movements[i] = new(line.Id!.Value, Guid.CreateVersion7(), item.Id, new(converted[i], item.UnitId));
+            var balance = Store.Balances[line.ItemId];
+            if (batch.Move(balance, -converted[i], "consumo", "Confirmación de labor", id) is { } error)
+                return error;
+            movements[i] = new(line.Id!.Value, batch.Movements[i].Id, line.ItemId, new(converted[i], balance.UnitId));
         }
         var change = new ActivityEvent(activity.Version + 1, access.ActorId, "confirmado", now);
         var confirmed = activity with
@@ -89,7 +68,9 @@ internal sealed partial class AgriculturalOperations
             Data = draft with { State = change.State }, Version = change.Version,
             History = [.. activity.History, change], Consumptions = movements
         };
-        data.FarmSupplies[farm] = next;
+        var costs = LaborCosts(confirmed).ToArray();
+        batch.Commit();
+        foreach (var cost in costs) Store.Costs.Add(cost.Id, cost);
         data.Activities[id] = confirmed;
         data.Confirmations.Add(command.IdempotencyKey, receipt);
         return TypedResults.Ok(confirmed);

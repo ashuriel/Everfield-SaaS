@@ -84,6 +84,9 @@ internal sealed partial class AgriculturalOperations
         if (cycle is not null && data.Incidents.Values.Any(a => a.Data.CycleId == cycle.Id &&
             !plan.Units.Any(u => u.UnitId == a.Data.UnitId)))
             return Conflict("El ciclo debe conservar las unidades con incidencias registradas.");
+        if (cycle is not null && Store.Costs.Values.Any(c => c.Data.Cost.CycleId == cycle.Id &&
+            c.Data.Cost.UnitId is Guid unitId && !plan.Units.Any(u => u.UnitId == unitId)))
+            return Conflict("El ciclo debe conservar las unidades con costos registrados.");
         if (data.Cycles.Values.Any(c => c.Id != id && c.Plan.Code == plan.Code))
             return Conflict("No se pudo guardar el ciclo con ese código.");
         plan = plan with { Name = plan.Name.Trim() };

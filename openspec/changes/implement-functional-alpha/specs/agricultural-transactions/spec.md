@@ -4,6 +4,15 @@ Mantener coherentes la producción, la cosecha, las existencias, los costos y la
 
 ## ADDED Requirements
 
+### Requirement: Acceso a transacciones por finca
+La API SHALL limitar al Farm Manager a gestionar cosechas, costos y consumos
+por labor y consultar saldos de sus fincas. Solo el administrador SHALL gestionar
+catálogo, ubicaciones, movimientos manuales, compradores y ventas (FR-004).
+
+#### Scenario: Encargado con alcance parcial
+- **WHEN** un encargado tiene acceso a una finca pero carece de acceso a otra del mismo ciclo
+- **THEN** no accede a la producción ni a los costos del ciclo, y tampoco puede ajustar inventario ni consultar ventas
+
 ### Requirement: Producción y existencias
 La API SHALL registrar cosechas parciales y finales con ciclo, unidad productiva
 vinculada, fecha, responsable, cantidad y unidad de medida. SHALL deducir la finca
@@ -45,6 +54,10 @@ de origen, sin permitir saldos negativos (FR-033, FR-034, FR-035).
 - **WHEN** un usuario autorizado transfiere 5 kg disponibles de una ubicación a otra
 - **THEN** quedan vinculadas una salida y una entrada de 5 kg y se conserva el total del artículo
 
+#### Scenario: Selección manual de dos lotes
+- **WHEN** se consumen dos lotes del mismo artículo en dos líneas de una labor
+- **THEN** se descuenta exactamente la cantidad indicada de cada saldo elegido sin repartir automáticamente el consumo
+
 ### Requirement: Costos derivados de la confirmación de labores
 Al confirmar una labor, la API SHALL registrar junto con los consumos un
 único cargo por línea de mano de obra con `totalCost` positivo, por el total
@@ -84,8 +97,12 @@ los costos operativos netos atribuidos al ciclo y sus cosechas confirmadas (FR-0
 ### Requirement: Compradores y venta simple
 La API SHALL mantener un directorio de compradores con identificación operativa,
 contacto y condiciones comerciales (FR-044). Cada venta simple SHALL registrar
-comprador, fecha, producto, cantidad, precio y origen en inventario o ciclo,
+comprador, fecha, producto, cantidad, precio y saldo de inventario por línea,
 con historial consultable (FR-045, FR-046).
+
+#### Scenario: Venta sin saldo identificado
+- **WHEN** una venta solo identifica un ciclo sin seleccionar las existencias de cada línea
+- **THEN** se rechaza la venta y se mantienen intactos los saldos
 
 #### Scenario: Confirmación de venta
 - **WHEN** se confirma una venta de 5 kg a 30 DOP/kg sin descuentos con 85 kg disponibles
@@ -138,6 +155,10 @@ Los cambios que afecten registros históricos SHALL conservar su origen y seguir
 #### Scenario: Anulación sin saldo suficiente
 - **WHEN** se intenta anular una entrada de cosecha de 85 kg y solo quedan 80 kg disponibles
 - **THEN** se explica el faltante y se conservan la cosecha confirmada y sus movimientos
+
+#### Scenario: Integridad del lote tras la anulación
+- **WHEN** tras anular la cosecha se intenta ingresar producto por ajuste al saldo de uno de sus lotes
+- **THEN** se rechaza la operación sin reactivar el saldo ni reutilizar el código de lote de la organización
 
 #### Scenario: Fallo parcial
 - **WHEN** falla un cambio vinculado antes de completar la confirmación

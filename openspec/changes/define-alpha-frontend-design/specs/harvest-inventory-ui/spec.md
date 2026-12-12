@@ -61,3 +61,7 @@ La interfaz SHALL mostrar las existencias de insumos y de productos cosechados c
 #### Scenario: Sin existencias
 - **WHEN** el inventario está vacío
 - **THEN** la interfaz explica que las existencias aparecen al registrar una cosecha o recibir insumos
+
+#### Scenario: Insumos de varios lotes
+- **WHEN** se usa un artículo de doble propósito en una labor
+- **THEN** la persona ve lote y saldo en cada opción y selecciona una línea por lote

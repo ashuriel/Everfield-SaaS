@@ -7,7 +7,7 @@ internal static partial class AgricultureEndpoints
         group.MapGet("/farms/{farmId:guid}/activity-inputs", (HttpContext h, string organizationId, Guid farmId) =>
             Run(h, organizationId, s => s.Supplies(farmId)))
             .Read<ActivitySupply[]>("listActivityInputs")
-            .WithDescription("Insumos de prueba por finca con saldo expresado en su unidad de medida.");
+            .WithDescription("Un saldo por opción de insumo. Enviar su id como itemId. Para usar dos lotes, añadir dos líneas.");
 
         var activities = group.MapGroup("/activities");
         activities.MapGet("", (HttpContext h, string organizationId, Guid? cycleId, Guid? unitId,

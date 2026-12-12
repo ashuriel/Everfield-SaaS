@@ -1,7 +1,7 @@
 namespace Everfield.Api.Modules.Agriculture;
 
 // All lookups below are local to one authorized organization.
-internal sealed class AgriculturalData(Measurement[] measurements, Func<ActivitySupply[]> initialSupplies)
+internal sealed class AgriculturalData(Measurement[] measurements)
 {
     internal Measurement[] Measurements { get; } = measurements;
     internal Dictionary<Guid, Resource<Farm>> Farms { get; } = [];
@@ -13,9 +13,8 @@ internal sealed class AgriculturalData(Measurement[] measurements, Func<Activity
     internal Dictionary<Guid, FieldIncident> Incidents { get; } = [];
     internal Dictionary<Guid, StoredEvidence> Evidence { get; } = [];
     internal Dictionary<Guid, ConfirmationReceipt> Confirmations { get; } = [];
-    internal Dictionary<Guid, ActivitySupply[]> FarmSupplies { get; } = [];
-
-    internal void AddFarmSupplies(Guid farmId) => FarmSupplies.Add(farmId, initialSupplies());
+    internal TransactionData Transactions { get; } = new();
+    internal List<(Guid ItemId, decimal Amount)> InitialStock { get; } = [];
     internal Dictionary<string, FarmScopes> Grants { get; } = [];
     internal List<ScopeChange> ScopeChanges { get; } = [];
 }
@@ -91,7 +90,7 @@ internal sealed partial class AgriculturalOperations(AgriculturalData data, Agri
         if (Location(farm.Area, farm.Gps) is { } error) return error;
         var row = new Resource<Farm>(id ?? Guid.CreateVersion7(), (version ?? 0) + 1,
             farm with { Name = farm.Name.Trim(), Locality = farm.Locality.Trim() });
-        if (id is null) data.AddFarmSupplies(row.Id);
+        if (id is null) SeedStock(row.Id);
         data.Farms[row.Id] = row;
         return Saved(path, row);
     }

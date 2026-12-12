@@ -58,6 +58,14 @@ La interfaz SHALL permitir registrar una venta con producto, cantidad, precio, f
 - **WHEN** la persona confirma una venta con stock suficiente
 - **THEN** la interfaz muestra el ingreso, el descuento de inventario único y el vínculo a la producción de origen
 
+#### Scenario: Origen de la venta
+- **WHEN** el administrador añade un producto a una venta
+- **THEN** cada línea requiere un saldo de inventario y muestra el ciclo del lote cuando existe
+
+#### Scenario: Encargado de finca
+- **WHEN** el usuario tiene rol Farm Manager
+- **THEN** puede gestionar costos de sus fincas y no se ofrecen compradores, ventas ni ajustes manuales de inventario
+
 #### Scenario: Cantidad mayor al stock
 - **WHEN** la cantidad supera lo disponible
 - **THEN** la interfaz muestra el disponible y no permite confirmar

@@ -56,7 +56,7 @@
 | Estado | Responsable | Tarea y referencia | Acción | Verificación |
 | --- | --- | --- | --- | --- |
 | Pendiente | Xintao · Tech Lead | 6.1 · KAN-28 | Revisar con Luis las [necesidades de sesión y permisos](design.md#necesidades-del-frontend-hacia-el-backend) frente al [OpenAPI vigente](../../../docs/openapi/identity-organizations.v1.yaml). | Registrar qué campos para nombre visible, permisos efectivos y creación de organizaciones cubre el contrato y cuáles requieren acuerdo. |
-| Pendiente | Luis · Frontend | 6.1 · KAN-26 | Contrastar las pantallas con los acuerdos de [operación](../implement-functional-alpha/tasks.md#persistencia-y-operación) y [transacciones](../implement-functional-alpha/tasks.md#transacciones-y-costos). | Verificar selección de ciclo y unidad, cosecha final, cargos sin ciclo, indicador por unidad comercializable y tratamiento de conflictos con QA. |
+| Pendiente | Luis · Frontend | 6.1 · KAN-26 | Contrastar las pantallas con los acuerdos de [operación](../implement-functional-alpha/tasks.md#persistencia-y-operación) y [transacciones](../implement-functional-alpha/tasks.md#transacciones-y-costos). | Verificar permisos de Farm Manager, ciclo y unidad, selección manual de lote, venta con saldo obligatorio, cargos sin ciclo, indicador y conflictos con QA. |
 
 ## 7. Cierre
 

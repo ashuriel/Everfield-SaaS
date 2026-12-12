@@ -124,12 +124,38 @@ renovar el token CSRF tras el login y enviar `POST /api/v1/organizations/org-1/f
 con `{"name":"Los Pinos","locality":"Jarabacoa","responsibleUserId":"user-1"}`.
 Consultar de nuevo `setup` para ver los pasos pendientes. Los datos agrícolas
 se pierden al detener el host. Estas rutas solo están habilitadas en la demo
-local mientras se integra la migración de la tarea 2.1.
+local mientras se integran las migraciones de las tareas 2.1 y 3.2.
 
 Se requiere Development y una contraseña local configurada para habilitar
 las rutas. Las sesiones se pierden al reiniciar. Después de detener el host,
 quitar la contraseña de la terminal con
 `Remove-Item Env:DevelopmentIntegration__Password`.
+
+### Probar la cadena de cosecha y venta de la tarea 3.3
+
+1. Desde una sesión nueva de PowerShell 7, ejecuta los comandos de
+   [integración local](#integración-local-de-identidad-y-organizaciones).
+   Usa `$env:PostgresIdentity__Enabled = 'false'` antes de arrancar si habías
+   seleccionado PostgreSQL. Deja la terminal abierta.
+2. Si tienes la colección local `artifacts/Everfield-3.3.postman_collection.json`,
+   impórtala en Postman. Está excluida de Git. En el entorno **Everfield Local**,
+   asigna a `efDemoPassword` el mismo valor local de prueba, sin compartirlo.
+3. Abre **Run collection**, selecciona los siete grupos en orden y una iteración.
+   Usa las cookies del Runner. La colección inicia sesión, renueva CSRF, crea los
+   datos sintéticos y cierra la sesión. Reinicia la API antes de repetir la prueba.
+4. Comprueba que se registran 85 kg comercializables de 100 kg, 850 DOP de
+   costos y 10 DOP/kg. La venta de 5 kg deja 80 kg incluso al reintentar.
+   Al cancelarla vuelven a quedar 85 kg. El último grupo añade otro lote
+   y comprueba el consumo independiente de ambas existencias.
+
+Los [tests HTTP de transacciones](tests/Everfield.Api.Tests/TransactionTests.cs)
+reproducen el recorrido sin la colección. El [contrato agrícola](docs/openapi/agriculture.v1.json)
+describe las rutas. Los POST de 3.3 requieren `Idempotency-Key`. Para editar,
+confirmar, anular o revertir un recurso versionado, envía su `ETag` completo
+en `If-Match`. Al reintentar, repite la clave, versión original y contenido.
+La confirmación de labores de 2.3 conserva `version` e `idempotencyKey` en el
+cuerpo. El identificador de cada opción de `activity-inputs` se envía como
+`itemId` y corresponde al saldo elegido. En ventas se envía como `balanceId`.
 
 ## Diagnosticar errores HTTP
 

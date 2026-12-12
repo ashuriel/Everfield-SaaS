@@ -27,7 +27,7 @@ internal sealed partial class AgriculturalOperations
     private bool VisibleActivity(ActivityData activity) => VisibleWork(activity.UnitId, activity.CycleId);
 
     internal IResult Supplies(Guid farmId) => VisibleFarm(farmId)
-        ? TypedResults.Ok(data.FarmSupplies[farmId]) : Missing();
+        ? TypedResults.Ok(ActivitySupplies(farmId)) : Missing();
 
     internal IResult GetActivity(Guid id) =>
         data.Activities.TryGetValue(id, out var activity) && VisibleActivity(activity.Data)
