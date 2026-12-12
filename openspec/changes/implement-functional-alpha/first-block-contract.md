@@ -1,9 +1,10 @@
 # Revisión de contrato del primer bloque de KAN-26
 
 El PO confirmó las reglas de producto el 12 de diciembre de 2026 y el cierre
-de la revisión técnica con Xintao y el DBA en la [tarea 1.3](tasks.md).
-La revisión usó el PRD v1.0 aprobado del 16 de noviembre de 2026 y el SAD v1.0
-aprobado del 18 de noviembre de 2026. Véanse la
+de la revisión técnica con Xintao en la [tarea 1.3](tasks.md). El equipo confirmó como referencia
+de trabajo el PRD v1.0 del 16 de noviembre de 2026, cuya copia conserva la
+etiqueta *Draft for Approval*. La revisión también usó el SAD v1.0 del
+18 de noviembre de 2026. Véanse la
 [matriz KAN-23](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md) y el
 [DDL del dominio 2](../../../docs/db/sql/02_dominio2_fincas_ciclos_operaciones.sql).
 
@@ -67,9 +68,16 @@ y lo permite al completarla si el actor tiene los permisos requeridos.
 
 ## Dependencias de la migración
 
-La [tarea 2.1](tasks.md#persistencia-y-operación) identifica qué debe revisar
-Eduardo en el esquema y qué debe mapear Xintao en EF Core. La revisión de
-1.3 está cerrada. Para integrar la sesión agrícola con PostgreSQL, comprobar
-los permisos vigentes y usar el trigger como única fuente de eventos persistentes.
+La migración base `20261211200000_AgriculturalOperations` ya incluye
+`adjuntos`, `lotes_importacion` y los catálogos de medidas antes de las tablas
+agrícolas, sus asociaciones y los eventos de estado. Las entidades agrícolas
+referencian los lotes de importación y estos referencian los adjuntos. Véase el
+[contrato de base de datos](../../../docs/db/KAN-26_Contrato_BD_Operaciones_Alpha.md).
 
-`fincas`, `unidades_productivas`, `cultivos` y `ciclos_produccion` hacen referencia a `lotes_importacion`, que a su vez depende de `adjuntos`. Incorporar primero esas dependencias y los catálogos `estandares_medida` y `unidades_medida`. Aplicar después las entidades agrícolas, las tablas de asociación y los eventos de estado con sus triggers. Preparar semillas y permisos del bloque en la misma secuencia incremental de EF Core.
+Las claves foráneas actuales comprueban la organización del padre y de las
+referencias a cultivo y variedad. La integración debe comprobar además que el
+padre esté en la misma finca, que la jerarquía no tenga ciclos y que la variedad
+pertenezca al cultivo elegido. La [tarea 2.1](tasks.md#persistencia-y-operación)
+distingue las revisiones de Xintao como DBA del mapeo e integración en Backend.
+Para la sesión agrícola en PostgreSQL, comprobar los permisos vigentes y usar
+el trigger como única fuente de eventos persistentes.

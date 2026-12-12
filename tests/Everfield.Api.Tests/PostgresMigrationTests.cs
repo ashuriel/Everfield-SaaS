@@ -25,10 +25,12 @@ public sealed class PostgresMigrationTests
         await using var db = new EverfieldDbContext(options);
         Assert.False(db.Database.HasPendingModelChanges());
         var migrator = db.GetService<IMigrator>();
-        await db.Database.MigrateAsync();
+        const string initialIdentity = "20261205214256_InitialIdentity";
+        await db.Database.MigrateAsync(initialIdentity);
         Assert.Single(await db.Database.GetAppliedMigrationsAsync());
         await migrator.MigrateAsync(Migration.InitialDatabase);
-        var script = migrator.GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+        var script = migrator.GenerateScript(toMigration: initialIdentity,
+            options: MigrationsSqlGenerationOptions.Idempotent);
         await ExecuteAsync(owner, script);
         await ExecuteAsync(owner, script);
         Assert.Equal(2, await db.Roles.CountAsync());

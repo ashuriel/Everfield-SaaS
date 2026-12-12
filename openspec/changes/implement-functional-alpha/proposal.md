@@ -23,6 +23,6 @@ KAN-26 lleva Everfield desde la base de identidad y organizaciones hasta un Func
 
 ## Impact
 
-El líder implementa la lógica de negocio y las APIs. Xintao coordina las migraciones, el entorno de pruebas y la evidencia de aceptación con el DBA. Luis implementa y despliega la integración de frontend. La verificación de Vercel Preview de la base backend se mantiene en la tarea 5.3 de `establish-backend-foundation`.
+El líder implementa la lógica de negocio y las APIs. Xintao asume la administración de la base de datos, incluidas la configuración, las migraciones y su ejecución en integración, los datos QA y la validación del esquema. Luis implementa y despliega la integración de frontend. La verificación de Vercel Preview de la base backend se mantiene en la tarea 5.3 de `establish-backend-foundation`.
 
 El cambio agrega servicios y contratos al monolito .NET existente, migraciones EF Core sobre la base de ocho tablas y pruebas en PostgreSQL. Los cálculos, formatos y reglas de negocio se contrastarán con el PRD antes de cerrar sus criterios de aceptación.

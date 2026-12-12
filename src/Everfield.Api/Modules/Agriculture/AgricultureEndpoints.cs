@@ -17,6 +17,31 @@ internal static partial class AgricultureEndpoints
 
     private static string Path(HttpContext http) => http.Request.Path.Value!.TrimEnd('/');
 
+    internal static void MapPostgresStructure(IEndpointRouteBuilder routes)
+    {
+        var group = routes.MapGroup("/api/v1/organizations/{organizationId}")
+            .RequireAuthorization().WithTags("Agriculture");
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            http.Response.Headers.CacheControl = "no-store";
+            if (!HttpMethods.IsGet(http.Request.Method) &&
+                !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
+                return TypedResults.Problem(statusCode: 400, detail: "A valid CSRF token is required.");
+            return await next(context);
+        });
+        var farms = group.MapGroup("/farms");
+        farms.MapGet("", (HttpContext http, string organizationId, PostgresAgriculturalFarms service) =>
+            service.ReadAsync(http, organizationId, null)).Read<Resource<Farm>[]>("listFarms");
+        farms.MapGet("/{farmId:guid}", (HttpContext http, string organizationId, Guid farmId, PostgresAgriculturalFarms service) =>
+            service.ReadAsync(http, organizationId, farmId)).Read<Resource<Farm>>("getFarm");
+        var scopes = group.MapGroup("/memberships/{membershipId}/farm-scopes");
+        scopes.MapGet("", (HttpContext http, string organizationId, string membershipId, PostgresFarmScopes service) =>
+            service.ExecuteAsync(http, organizationId, membershipId, null)).Read<FarmScopes>("getFarmScopes");
+        scopes.MapPut("", (HttpContext http, string organizationId, string membershipId, FarmScopes body, PostgresFarmScopes service) =>
+            service.ExecuteAsync(http, organizationId, membershipId, body)).Write<FarmScopes>("replaceFarmScopes");
+    }
+
     internal static void Map(IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/v1/organizations/{organizationId}").RequireAuthorization()

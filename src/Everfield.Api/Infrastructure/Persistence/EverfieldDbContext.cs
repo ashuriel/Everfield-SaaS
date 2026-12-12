@@ -389,6 +389,9 @@ public partial class EverfieldDbContext : DbContext
         });
 
         ConfigureCheckConstraints(modelBuilder);
+        ConfigureAgriculturalCycles(modelBuilder);
+        ConfigureAgriculturalStructure(modelBuilder);
+        ConfigureAgriculturalFieldWork(modelBuilder);
     }
 
 

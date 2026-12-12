@@ -19,6 +19,7 @@
     <ProjectReference Include="../../src/Everfield.Api/Everfield.Api.csproj" />
     <None Include="../../docs/db/sql/00_roles_neon.sql" Link="00_roles_neon.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../docs/openapi/agriculture.v1.json" Link="agriculture.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/FunctionalAlphaOperations.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -86,6 +86,8 @@ public static class ApiHost
             PostgresIdentity.Add(builder.Services);
             builder.Services.AddScoped<PostgresOrganizationAccess>();
             builder.Services.AddScoped<PostgresOrganizations>();
+            builder.Services.AddScoped<PostgresAgriculturalFarms>();
+            builder.Services.AddScoped<PostgresFarmScopes>();
         }
         else if (builder.Environment.IsDevelopment() &&
             builder.Configuration["DevelopmentIntegration:Password"] is { Length: > 0 } password)
@@ -117,6 +119,9 @@ public static class ApiHost
             AgricultureEndpoints.Map(app);
         }
         else if (app.Configuration.GetValue<bool>("PostgresIdentity:Enabled"))
+        {
             PostgresOrganizations.Map(app);
+            AgricultureEndpoints.MapPostgresStructure(app);
+        }
     }
 }

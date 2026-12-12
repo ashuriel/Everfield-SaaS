@@ -20,7 +20,7 @@ solo en Development y refleja las rutas habilitadas al arrancar.
 | --- | --- | --- |
 | Sin identidad configurada | `GET /api/v1/status` | Documento del host |
 | [Demo HTTPS en memoria](#integración-local-de-identidad-y-organizaciones) | Estado, sesión, organizaciones de prueba, membresías y agricultura | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y [agricultura](docs/openapi/agriculture.v1.json) |
-| [Identidad PostgreSQL](#probar-identidad-persistente) | Estado, sesión, organizaciones, alta de organización y membresías | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) |
+| [PostgreSQL](#probar-identidad-persistente) | Estado, sesión, organizaciones, membresías, consulta de fincas y consulta y reemplazo de sus alcances | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y las operaciones de fincas y alcances del [contrato agrícola](docs/openapi/agriculture.v1.json) |
 
 Al importar el YAML de identidad, usa como servidor la URL del host con
 `/api/v1`. Para el JSON agrícola usa la raíz del host, pues las rutas ya
@@ -91,6 +91,12 @@ comando. El modo persistente habilita las rutas de identidad y usa
 habilitado requieren un flujo de segundo factor y no pueden iniciar sesión
 mediante este flujo de contraseña.
 
+Para consultar fincas y gestionar alcances en este perfil, aplicar antes las
+migraciones agrícolas, incluida `20261212150000_FarmScopeAudit`. OpenAPI
+generado en Development muestra las cuatro operaciones persistentes:
+`listFarms`, `getFarm`, `getFarmScopes` y `replaceFarmScopes`. La asignación
+del rol `farm_manager` desde la API de identidad aún está limitada a la demo.
+
 Para volver al modo de demostración en memoria, quitar
 `PostgresIdentity__Enabled` de la terminal. Para el despliegue de sesiones
 persistentes, la API necesita conservar sus claves de Data Protection entre
@@ -140,8 +146,9 @@ consultar `GET /api/v1/organizations/org-1/setup`. Para crear la primera finca,
 renovar el token CSRF tras el login y enviar `POST /api/v1/organizations/org-1/farms`
 con `{"name":"Los Pinos","locality":"Jarabacoa","responsibleUserId":"user-1"}`.
 Consultar de nuevo `setup` para ver los pasos pendientes. Los datos agrícolas
-se pierden al detener el host. Estas rutas solo están habilitadas en la demo
-local mientras se integran las migraciones de las tareas 2.1 y 3.2.
+se pierden al detener el host. El perfil PostgreSQL habilita las consultas de
+fincas y la gestión de alcances descritas arriba. Los demás recorridos agrícolas
+de esta sección corresponden al perfil demo.
 
 Se requiere Development y una contraseña local configurada para habilitar
 las rutas. Las sesiones se pierden al reiniciar. Después de detener el host,

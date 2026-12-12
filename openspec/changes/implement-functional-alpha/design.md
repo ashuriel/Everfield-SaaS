@@ -13,7 +13,7 @@ El monolito ASP.NET Core ya integra identidad y organizaciones con EF Core y Neo
 ## Decisions
 
 1. Aplicar migraciones EF Core incrementales desde la línea base de ocho tablas. Mapear dependencias de soporte del dominio 1 antes del DDL agrícola que las referencia. Separar estructura agrícola, operaciones, transacciones y vistas según sus dependencias. Contrastar índices, permisos, triggers y datos semilla con KAN-23/KAN-24. Usar los scripts de inicialización completa para entornos desechables y verificar la ruta de actualización en una base que ya tenga la migración inicial.
-2. Xintao prepara las migraciones y pruebas con el DBA. El líder implementa endpoints y servicios. Las dos líneas avanzan en paralelo con un acuerdo de claves, estados y contratos por bloque. El bootstrap de pruebas habilita LOGIN y asigna credenciales temporales al rol de migración y al de aplicación únicamente en el contenedor.
+2. Xintao asume el liderazgo técnico, Backend y DBA para completar KAN-26 tras la entrega de las APIs de demostración de Aníbal. Administra los datos QA, la secuencia de migraciones y la integración de los servicios persistentes. Valida cada migración en PostgreSQL antes de aplicarla al entorno de integración con el rol de migración y confirma el resultado con el rol de aplicación. El bootstrap habilita LOGIN y asigna credenciales temporales al rol de migración y al de aplicación únicamente en el contenedor.
 3. Reutilizar el contexto de organización y consultar permisos vigentes. Las claves, consultas, operaciones y exportaciones se acotan por organización. Usar Problem Details según las convenciones de la API existente.
 4. Validar primero fincas, unidades, cultivos y ciclos. Actividades e insumos usan esos identificadores. Compradores se pueden desarrollar en paralelo. Antes de implementar confirmaciones de cosecha, inventario y ventas, acordar estados, unidad de medida, redondeo, transacción, idempotencia y correcciones conforme al PRD.
 5. Evaluar las cuatro vistas de referencia como fuentes de lectura. Para cada indicador registrar fórmula, unidad, filtros y estados incluidos. Verificar consultas y exportaciones con conjuntos pequeños de resultados calculables a mano.
@@ -29,13 +29,20 @@ se verifica contra el documento generado por el host.
 - **Demostración local.** En Development, la sesión agrícola en memoria comparte
   con identidad el bloqueo que protege la consulta de membresía y la operación.
   Los datos se separan por organización y se pierden al detener el proceso.
-  El perfil PostgreSQL mantiene deshabilitadas las rutas agrícolas hasta
-  integrar 2.1. Nunca debe recurrir al almacenamiento temporal de la demo.
+  El perfil PostgreSQL expone las consultas de fincas y la gestión de sus
+  alcances. Las restantes rutas se habilitan a medida que se integra su
+  persistencia. El perfil usa sus propios servicios para las rutas habilitadas.
 - **Autorización.** Resolver el actor de la sesión y los permisos vigentes en
   el servidor. Obtener las fincas a través de las unidades del ciclo. Para
   editar asociaciones, comprobar tanto las actuales como las propuestas.
   Aplicar el alcance completo antes de filtrar resultados por finca y verificar
   la delegación de reapertura por separado. Validar CSRF en cada escritura.
+  En PostgreSQL, `alcances_finca_membresia` conserva la versión del conjunto
+  y `permisos_finca_membresia` registra cada finca y `puede_reabrir`. Una
+  sustitución debe bloquear primero la membresía, validar después la versión
+  del conjunto y guardar permisos, versión y auditoría en la misma transacción.
+  El cambio de rol o la desactivación elimina los permisos e invalida la
+  versión anterior. Reactivar una membresía requiere una nueva asignación.
 - **Integración con PostgreSQL.** Usar los mapeos de 2.1 y el contexto de
   organización existente. Para cambiar un padre, bloquear la finca y recorrer
   los ancestros en la misma transacción. Para cambios de estado, comprobar
@@ -83,9 +90,9 @@ trabajo de esquema, mapeo y verificación de estas reglas.
 
 ### Revisión contractual de la tarea 3.1
 
-KAN-26 · Borrador para revisión técnica. La revisión se basa en el PRD v1.0
-aprobado el 16 de noviembre de 2026 (§§ 5.5–5.8) y el SAD v1.0 aprobado el
-18 de noviembre de 2026 (§ 7).
+KAN-26 · Revisión técnica. La referencia de trabajo es el PRD v1.0 del
+16 de noviembre de 2026 (§§ 5.5–5.8), cuya copia conserva la etiqueta
+*Draft for Approval*, y el SAD v1.0 del 18 de noviembre de 2026 (§ 7).
 Referencias de persistencia de [KAN-23, § 5.2](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md),
 [dominio 3](../../../docs/db/sql/03_dominio3_cosecha_inventario_ventas.sql)
 y [vistas](../../../docs/db/sql/04_vistas_y_privilegios.sql).
@@ -118,7 +125,7 @@ En las rutas nuevas de 3.3, usar `Idempotency-Key` para comandos de efecto
 único y `ETag`/`If-Match` para el control de versión de recursos existentes.
 Conservar el [contrato de 2.2 y 2.3](../../../docs/openapi/agriculture.v1.json)
 con `version` en el cuerpo, 409 por versión obsoleta e `idempotencyKey` en la
-confirmación de labores. La validación técnica conjunta permanece pendiente.
+confirmación de labores. El registro de decisiones de 3.1 documenta el cierre de la revisión técnica.
 
 #### Límites de transacción propuestos para revisión
 
@@ -135,10 +142,30 @@ Guardar estado, versión, movimientos, auditoría y resultado de idempotencia en
 la misma transacción. Un fallo revierte el conjunto. La unicidad por origen
 protege también frente a dos solicitudes con claves distintas.
 
-#### Propuesta para Xintao y Eduardo · pendiente de validación
+#### Revisión de persistencia y acuerdos técnicos pendientes
 
 Registrar cada resolución en [transacciones y costos](tasks.md#transacciones-y-costos).
 Las decisiones del PO y del Systems Architect anteriores se mantienen vigentes.
+
+El 12 de diciembre de 2026 se completó el contraste de esquema para cuatro
+decisiones de DBA de 3.1. La migración y su validación corresponden a 3.2.
+
+| Área | Decisión de persistencia |
+| --- | --- |
+| Origen de cosecha | Resolver la asignación de cultivo de la unidad del ciclo y derivar la finca de la unidad productiva. En confirmación, exigir coherencia entre estas referencias y exigir causa y disposición para las cantidades rechazadas o de merma. El DDL de referencia valida referencias individuales, por lo que 3.2 debe cerrar esas brechas. |
+| Conversión | Guardar el numerador y denominador usados como parte del lote convertido, con ambos valores positivos. El factor de seis decimales del DDL puede conservarse como valor derivado informativo. Usar la cantidad final registrada para revertir. Para 1 000 lb, `45359237 / 100000000` produce 453,5924 kg a cuatro decimales, frente a 453,5920 kg con el factor truncado a seis posiciones. |
+| Cargos por labor | Vincular el cargo a la línea de `mano_obra_labor` con FK por organización y exigir un cargo por línea con índice único parcial. Conservar el índice de reversión única del cargo original. El importe por sí solo no identifica una línea. |
+| Compradores | Preservar el código único por organización, la identificación opcional en par completo y la FK de ventas. Desactivar conserva las referencias históricas. Validar al seleccionar un comprador para una venta nueva que siga activo. |
+
+Para movimientos, conservar los índices parciales de entrada por lote de
+cosecha, salida por detalle de venta y reversión única. El consumo por línea
+de labor requiere identificar su línea de origen y el saldo seleccionado.
+La actualización de saldos y el enlace de las dos contrapartidas de una
+transferencia se verifican con el acuerdo transaccional. Las referencias
+`ON DELETE RESTRICT` impiden purgar indiscriminadamente las claves de
+idempotencia. Mantener como propuesta la expiración de siete días del DDL
+hasta confirmar el contrato de respuesta después de expirar y la retención
+del cuerpo.
 
 **Origen de cosecha.** Las claves foráneas actuales comprueban cada referencia
 por separado y admiten unidad y asignación nulas. Proponemos que el servicio
@@ -197,11 +224,33 @@ la vigencia de la respuesta del historial de la operación. Las referencias
 `ON DELETE RESTRICT` del dominio 3 impiden borrar claves vinculadas. Acordar
 con el DBA la conservación de la referencia y la depuración del cuerpo de respuesta.
 
+#### Registro de decisiones de 3.1 · 12 de diciembre de 2026
+
+Xintao asume la responsabilidad técnica y de persistencia tras la entrega de
+Aníbal. La delegación fue comunicada por Xintao con el mensaje de aprobación
+de Aníbal adjunto a la conversación de KAN-26. Se mantiene el alcance de
+producto acordado con el PO. Este registro fija el diseño para 3.2–3.4.
+
+| Tema | Decisión |
+| --- | --- |
+| Cosecha y labor | Confirmar en una transacción el estado, la versión, el resultado idempotente, la auditoría y todos los efectos. Una cosecha genera una entrada por lote comercializable positivo. Una labor vincula cada consumo al saldo y línea elegidos, y cada cargo al origen correspondiente. Los cargos sin ciclo quedan en la unidad. La transición del ciclo a «Cosechado» sigue explícita. |
+| Saldos y reversiones | Bloquear el origen y adquirir los bloqueos de saldo por identificador en orden ascendente. Consolidar por saldo las cantidades a descontar y condicionar cada actualización a disponibilidad suficiente. Registrar las dos contrapartidas de una transferencia en la misma transacción. Conservar los índices únicos de origen y reversión, extiéndase la unicidad a cada línea de consumo. Ante un fallo, revertir todos los cambios y el recibo. |
+| Precisión | Conservar la razón exacta de conversión y redondear una vez por línea o lote a cuatro decimales, con empates alejándose de cero. Aplicar el descuento de línea al producto redondeado y el descuento general una vez. Revertir los valores registrados. |
+| Contrato HTTP | Mantener `version` y HTTP 409 en 2.2–2.3, y `idempotencyKey` en el cuerpo de confirmación de labor. En 3.3, mantener `If-Match` con HTTP 412 para versión obsoleta, HTTP 409 para conflictos de negocio y el encabezado `Idempotency-Key` de 8–255 caracteres ASCII visibles, sin coma. Ampliar las columnas de 128 caracteres que almacenen la clave externa en 3.2. |
+| Reintento | Resolver el acceso vigente antes de consultar el recibo. Reservar la clave por organización y operación, con huella SHA-256 de actor, recurso, versión original y contenido normalizado. Recuperar un recibo idéntico antes de comparar la versión actual. Una huella distinta con la misma clave devuelve 409. Los efectos únicos se protegen también por origen. |
+| Retención | Mantener la respuesta durante siete días, como prevé KAN-23. Después, depurar el cuerpo y conservar la clave, huella y referencias. Un reintento con clave vencida devuelve 409 con Problem Details y no repite la operación. |
+| Compradores | Aplicar el OpenAPI publicado para alta, consulta, edición y desactivación. Conservar los vínculos históricos y exigir un comprador activo al seleccionarlo para una venta nueva. |
+
+El [contrato agrícola](../../../docs/openapi/agriculture.v1.json) y las
+[pruebas de transacciones](../../../tests/Everfield.Api.Tests/TransactionTests.cs)
+respaldan la interfaz existente y el comportamiento en memoria. Los bloqueos,
+la retención y la migración se verifican en PostgreSQL en 3.2–3.4.
+
 ### API local de transacciones (3.3)
 
-El PO autorizó usar provisionalmente la revisión de 3.1 en Development.
-PostgreSQL sigue pendiente de 3.2. Las [intervenciones técnicas](tasks.md#transacciones-y-costos)
-se mantienen abiertas. El catálogo es organizacional. Cada finca tiene su
+El PO autorizó usar la revisión preliminar de 3.1 en Development.
+PostgreSQL sigue pendiente de 3.2. Los [acuerdos técnicos](#registro-de-decisiones-de-31--12-de-diciembre-de-2026)
+quedan registrados arriba. El catálogo es organizacional. Cada finca tiene su
 ubicación inicial y saldos separados por artículo, ubicación y lote. La demo
 registra las cantidades iniciales de 2.3 como entradas. En `activity-inputs`
 el identificador selecciona un saldo concreto. Una línea equivale a un lote
