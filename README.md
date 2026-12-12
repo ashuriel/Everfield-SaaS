@@ -11,7 +11,23 @@ dotnet run --project src/Everfield.Api -- --urls http://localhost:5187
 
 El perfil local inicia el backend en Development. El estado está disponible en
 `http://localhost:5187/api/v1/status` y el contrato OpenAPI en
-`http://localhost:5187/openapi/v1.json`.
+`http://localhost:5187/openapi/v1.json`. El documento generado se publica
+solo en Development y refleja las rutas habilitadas al arrancar.
+
+### Qué contrato usar
+
+| Perfil | Operaciones disponibles | Contrato |
+| --- | --- | --- |
+| Sin identidad configurada | `GET /api/v1/status` | Documento del host |
+| [Demo HTTPS en memoria](#integración-local-de-identidad-y-organizaciones) | Estado, sesión, organizaciones de prueba, membresías y agricultura | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y [agricultura](docs/openapi/agriculture.v1.json) |
+| [Identidad PostgreSQL](#probar-identidad-persistente) | Estado, sesión, organizaciones, alta de organización y membresías | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) |
+
+Al importar el YAML de identidad, usa como servidor la URL del host con
+`/api/v1`. Para el JSON agrícola usa la raíz del host, pues las rutas ya
+incluyen ese prefijo. En ambos casos conserva las cookies de la misma sesión.
+El perfil PostgreSQL prevalece si se configuran ambos. Las pruebas de
+identidad en Azure y Neon cubren la base inicial. La verificación de los
+flujos agrícolas se detalla en [KAN-26, entrega 5.1](openspec/changes/implement-functional-alpha/tasks.md#evidencia-local-de-51).
 
 ## Ejecutar las pruebas
 
@@ -88,6 +104,7 @@ rutas con datos en memoria, ejecutar desde la raíz en PowerShell 7:
 
 ```powershell
 dotnet dev-certs https --trust
+$env:PostgresIdentity__Enabled = 'false'
 $env:DevelopmentIntegration__Password = Read-Host 'Contraseña local de prueba (12 a 256 caracteres)' -MaskInput
 dotnet run --project src/Everfield.Api --launch-profile integration
 ```
@@ -135,8 +152,7 @@ quitar la contraseña de la terminal con
 
 1. Desde una sesión nueva de PowerShell 7, ejecuta los comandos de
    [integración local](#integración-local-de-identidad-y-organizaciones).
-   Usa `$env:PostgresIdentity__Enabled = 'false'` antes de arrancar si habías
-   seleccionado PostgreSQL. Deja la terminal abierta.
+   Deja la terminal abierta.
 2. Si tienes la colección local `artifacts/Everfield-3.3.postman_collection.json`,
    impórtala en Postman. Está excluida de Git. En el entorno **Everfield Local**,
    asigna a `efDemoPassword` el mismo valor local de prueba, sin compartirlo.
@@ -174,7 +190,7 @@ cuerpo. El identificador de cada opción de `activity-inputs` se envía como
    del mismo grupo. Al terminar ejecuta el grupo 8. PDF usa Arial en Windows
    o macOS y DejaVu Sans o Liberation Sans en Linux.
 
-El [contrato OpenAPI](docs/openapi/agriculture.v1.json) incluye tres GET bajo
+El [contrato OpenAPI](docs/openapi/agriculture.v1.json) incluye tres GET de consulta y exportación bajo
 `/api/v1/organizations/{organizationId}`. Usa `/dashboard` para el panel,
 `/reports/{reportType}` para JSON y `/reports/{reportType}/export?format=csv`
 para descargar. También se admiten `xlsx` y `pdf`. Los tipos son `cycles`,
@@ -186,6 +202,8 @@ al registrarse y las anulaciones se compensan en su propio período. Filtra
 por `farmId`, `unitId` (unidad productiva) o `cycleId`. El contrato indica
 cuándo aplican `itemId`, `buyerId` y `currency`. Solo administración puede
 consultar ventas. Un encargado puede exportar datos operativos de sus fincas.
+Para conciliar un cierre usa `/reports/sales`. El listado `/sales` filtra por
+la fecha original de la venta, que puede diferir de la fecha de confirmación.
 
 Las [pruebas HTTP](tests/Everfield.Api.Tests/ReportingTests.cs) verifican los
 cierres históricos, permisos y archivos sin depender de Postman.
@@ -220,9 +238,10 @@ el mismo valor en el campo `TraceId` del registro JSON de la aplicación.
 Ejecutar las pruebas con PostgreSQL 17 según las instrucciones de arriba.
 La prueba `PersistentIdentitySupportsLoginLockoutExpiryAndRevocation` arranca
 la API y reproduce el flujo con un esquema vacío y cuentas sintéticas.
-Para una demostración manual, abrir `/openapi/v1.json` en el perfil
-`integration` y usar dos cuentas de prueba. El administrador de base de
-datos puede habilitar `puede_crear_organizaciones` en esas cuentas.
+Para una demostración manual, seguir [identidad persistente](#probar-identidad-persistente),
+abrir `/openapi/v1.json` en el perfil `integration` y usar dos cuentas de prueba.
+El administrador de base de datos puede habilitar `puede_crear_organizaciones`
+en esas cuentas.
 Después de iniciar sesión, usar `GET /api/v1/organizations` para obtener
 los IDs y consultar el detalle de cada organización. Probar el alta con
 un nombre vacío (`400`), el acceso sin sesión (`401`), la gestión sin

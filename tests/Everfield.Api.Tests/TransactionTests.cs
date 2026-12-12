@@ -257,6 +257,7 @@ public sealed partial class AgricultureTests
     [Fact]
     public async Task BuyersAndSalesRequireValidStockVersionsAndActiveBuyer()
     {
+        await Check(BadRequest, "/sales?from=2026-06-02&to=2026-06-01");
         var harvest = await Harvested(await HarvestDraft());
         var balance = harvest.Data.Lines[0].BalanceId!.Value;
         var sale = await SellDraft(balance, 5);

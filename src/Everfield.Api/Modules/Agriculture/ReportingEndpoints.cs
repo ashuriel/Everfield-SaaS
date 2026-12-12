@@ -58,6 +58,12 @@ internal static partial class AgricultureEndpoints
         group.MapGet("/dashboard", (HttpContext h, string organizationId, [AsParameters] ReportFilters filters) =>
             Run(h, organizationId, s => s.Report(organizationId, "dashboard", filters)))
             .Read<AgriculturalReport>("getAgriculturalDashboard").ProducesValidationProblem()
+            .AddOpenApiOperationTransformer((operation, _, _) =>
+            {
+                // These filters belong to individual reports, never to the dashboard.
+                operation.Parameters = operation.Parameters?.Where(p => p.Name is not ("itemId" or "buyerId")).ToList();
+                return Task.CompletedTask;
+            })
             .WithDescription(period + "Indicadores por finca, unidad productiva, ciclo y moneda. Ventas solo para administración.");
         group.MapGet("/reports/{reportType}", (HttpContext h, string organizationId, string reportType,
             [AsParameters] ReportFilters filters) =>

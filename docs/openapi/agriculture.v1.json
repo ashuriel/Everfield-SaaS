@@ -3,7 +3,7 @@
   "info": {
     "title": "Everfield · Estructura y operaciones agrícolas",
     "version": "1.0.0",
-    "description": "KAN-26 · 2.2, 2.3, 3.3 y sección 4 en Development, datos en memoria. Usar sesión y CSRF de identidad. En 2.2 y 2.3 editar con version y data en el cuerpo. En 3.3 usar Idempotency-Key para POST y el ETag (con comillas) en If-Match para modificar un recurso. Responsables por userId y permisos por membershipId. productionUnitId del cultivo identifica una unidad de medida. El admin gestiona catálogos, fincas, movimientos manuales y operaciones comerciales. El farm_manager gestiona unidades, ciclos, labores, incidencias, cosechas y costos y consulta saldos en sus fincas asignadas. Puede exportar los reportes operativos de su alcance. Ventas, compradores e ingresos solo para administración. Un ciclo requiere acceso a todas sus fincas."
+    "description": "KAN-26 · 2.2, 2.3, 3.3 y sección 4 en Development, datos en memoria. Usar sesión y CSRF de identidad. En 2.2 y 2.3 usar version en el cuerpo al editar. Las transiciones, la asignación de fincas y la confirmación de labor usan sus propios modelos. En 3.3 usar Idempotency-Key para POST y el ETag (con comillas) en If-Match para modificar un recurso. Responsables por userId y permisos por membershipId. productionUnitId del cultivo identifica una unidad de medida. El admin gestiona catálogos, fincas, movimientos manuales y operaciones comerciales. El farm_manager gestiona unidades, ciclos, labores, incidencias, cosechas y costos y consulta saldos en sus fincas asignadas. Puede exportar los reportes operativos de su alcance. Ventas, compradores e ingresos solo para administración. Las respuestas de error Problem Details incluyen traceId. Un ciclo requiere acceso a todas sus fincas."
   },
   "servers": [{"url":"/"}],
   "paths": {
@@ -54,8 +54,6 @@
           {"name":"farmId","in":"query","schema":{"type":"string","format":"uuid"}},
           {"name":"unitId","in":"query","schema":{"type":"string","format":"uuid"}},
           {"name":"cycleId","in":"query","schema":{"type":"string","format":"uuid"}},
-          {"name":"itemId","in":"query","schema":{"type":"string","format":"uuid"}},
-          {"name":"buyerId","in":"query","schema":{"type":"string","format":"uuid"}},
           {"name":"currency","in":"query","schema":{"type":"string"}}
         ],
         "responses": {
@@ -510,7 +508,13 @@
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/StockCommand"}}},"required":true},
         "responses": {
@@ -532,7 +536,13 @@
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChangeReason"}}},"required":true},
         "responses": {
@@ -566,7 +576,13 @@
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/InventoryItem"}}},"required":true},
         "responses": {
@@ -648,7 +664,13 @@
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/StockLocation"}}},"required":true},
         "responses": {
@@ -735,7 +757,13 @@
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HarvestData"}}},"required":true},
         "responses": {
@@ -805,7 +833,13 @@
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          },
           {"name":"If-Match","in":"header","description":"ETag devuelto al leer el recurso, incluidas las comillas.","required":true,"schema":{"type":"string"}}
         ],
         "responses": {
@@ -833,7 +867,13 @@
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          },
           {"name":"If-Match","in":"header","description":"ETag devuelto al leer el recurso, incluidas las comillas.","required":true,"schema":{"type":"string"}}
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChangeReason"}}},"required":true},
@@ -880,7 +920,13 @@
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CostData"}}},"required":true},
         "responses": {
@@ -924,7 +970,13 @@
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          },
           {"name":"If-Match","in":"header","description":"ETag devuelto al leer el recurso, incluidas las comillas.","required":true,"schema":{"type":"string"}}
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChangeReason"}}},"required":true},
@@ -953,7 +1005,13 @@
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          },
           {"name":"If-Match","in":"header","description":"ETag devuelto al leer el recurso, incluidas las comillas.","required":true,"schema":{"type":"string"}}
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CostAssignment"}}},"required":true},
@@ -998,7 +1056,13 @@
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Buyer"}}},"required":true},
         "responses": {
@@ -1063,6 +1127,7 @@
     "/api/v1/organizations/{organizationId}/sales": {
       "get": {
         "tags": ["Agriculture"],
+        "description": "Solo administración. Filtra por fecha de venta en America/Santo_Domingo. Ambos extremos son inclusivos. Si from es posterior a to se devuelve 400. Para consultar el efecto de confirmaciones y cancelaciones por período usa el reporte sales.",
         "operationId": "listSales",
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
@@ -1074,6 +1139,7 @@
         ],
         "responses": {
           "200": {"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/TradeOfSale"}}}}},
+          "400": {"description":"Bad Request","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}},
           "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
           "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
           "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
@@ -1087,7 +1153,13 @@
         "parameters": [
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          }
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SaleData"}}},"required":true},
         "responses": {
@@ -1157,7 +1229,13 @@
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          },
           {"name":"If-Match","in":"header","description":"ETag devuelto al leer el recurso, incluidas las comillas.","required":true,"schema":{"type":"string"}}
         ],
         "responses": {
@@ -1185,7 +1263,13 @@
           {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
           {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
           {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
-          {"name":"Idempotency-Key","in":"header","description":"Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "required": true,
+            "schema": {"type":"string"}
+          },
           {"name":"If-Match","in":"header","description":"ETag devuelto al leer el recurso, incluidas las comillas.","required":true,"schema":{"type":"string"}}
         ],
         "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChangeReason"}}},"required":true},

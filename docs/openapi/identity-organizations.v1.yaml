@@ -3,17 +3,18 @@ info:
   title: Everfield API de sesión y organizaciones
   version: 1.0.0
   description: |
-    Contrato del frontend para identidad y organizaciones. El modo PostgreSQL
-    habilita todas las operaciones. El modo de demostración local usa datos
-    en memoria y ofrece selección de organización y gestión de membresías.
-    El rol farm_manager y las asignaciones por finca están disponibles en
-    la demostración local. Su persistencia depende de KAN-26, tarea 2.1.
+    Contrato de identidad y organizaciones. El alta de organizaciones requiere
+    PostgreSQL. En ese perfil se pueden asignar admin y member, con UUID de
+    usuario, organización y membresía. La demo en memoria usa identificadores
+    opacos de prueba y admite también farm_manager. Las asignaciones por finca
+    se describen en agriculture.v1.json. Su persistencia depende de KAN-26, tarea 2.1.
 
     Flujo del navegador por HTTPS y desde el mismo origen:
     1. Consultar /identity/csrf y conservar el token de la respuesta.
     2. Enviar el token en X-CSRF-Token al iniciar sesión. El navegador gestiona las cookies HttpOnly.
     3. Consultar /identity/session y /organizations. Usar el ID seleccionado en /organizations/{organizationId}.
-    4. Solicitar un token CSRF con la sesión activa y enviarlo al cerrar sesión.
+    4. Renovar el token CSRF después del login. Enviar la cookie CSRF y el encabezado
+       X-CSRF-Token en cada POST, PUT y DELETE, incluido el cierre de sesión.
 servers:
   - url: /api/v1
 security:
@@ -352,7 +353,7 @@ components:
       schema: { type: string }
   responses:
     ConcurrentChange:
-      description: La operación entró en conflicto con un cambio concurrente.
+      description: Conflicto con un cambio concurrente en el perfil PostgreSQL.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemDetails' }
@@ -391,13 +392,17 @@ components:
       type: object
       required: [userId, role]
       properties:
-        userId: { type: string, minLength: 1 }
-        role: { type: string, enum: [admin, member, farm_manager] }
+        userId: { type: string, minLength: 1, description: Identificador de usuario existente y activo. }
+        role: { $ref: '#/components/schemas/AssignableRole' }
     ChangeMembershipRoleRequest:
       type: object
       required: [role]
       properties:
-        role: { type: string, enum: [admin, member, farm_manager] }
+        role: { $ref: '#/components/schemas/AssignableRole' }
+    AssignableRole:
+      type: string
+      enum: [admin, member, farm_manager]
+      description: PostgreSQL admite admin y member. Solo la demo admite farm_manager. En PostgreSQL asignar farm_manager devuelve 400.
     CsrfToken:
       type: object
       required: [token]

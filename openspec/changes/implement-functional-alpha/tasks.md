@@ -100,7 +100,7 @@ los acuerdos aplicables.
 ## 4. Indicadores, reportes y exportaciones
 
 - [ ] 4.1 Xintao y DBA preparan en paralelo datos con resultados esperados. Líder acuerda fórmulas, unidades, filtros, estados y formatos con el PRD vigente.
-  - KAN-26 · FR-041 y FR-051–053 · INT-002. El PO acordó cortes históricos por evento, costos y ventas separados, costos compartidos sin prorrateo y exportación operativa para Farm Manager. Ver [criterios](specs/agricultural-reporting/spec.md) y [diseño](design.md#consultas-de-la-sección-4).
+  - KAN-26 · FR-041, FR-051–053 y exportación tabular de INT-001. El PO acordó cortes históricos por evento, costos y ventas separados, costos compartidos sin prorrateo y exportación operativa para Farm Manager. Ver [criterios](specs/agricultural-reporting/spec.md) y [diseño](design.md#consultas-de-la-sección-4).
 - [ ] 4.2 Xintao y DBA validan e incorporan por migración las vistas aplicables. Líder implementa los servicios y APIs de indicadores, dashboards, reportes y exportación sobre los contratos acordados.
   - API del líder implementada en Development con datos en memoria. El [contrato agrícola](../../../docs/openapi/agriculture.v1.json) incluye panel, ciclos, producción, insumos, inventario, costos, ventas e historial con trazabilidad. JSON, CSV, XLSX y PDF comparten filtros, permisos y totales. Margen y rendimiento por superficie quedan fuera de Alpha.
 - [ ] 4.3 Xintao y líder comparan los resultados con el cálculo de referencia y prueban filtros, permisos y equivalencia de consulta y exportación.
@@ -118,6 +118,7 @@ los acuerdos aplicables.
 ## 5. Integración y entrega
 
 - [ ] 5.1 Líder publica OpenAPI y evidencia de cada flujo. Xintao y DBA verifican las migraciones revisadas sobre Neon de integración y ejecutan las pruebas HTTP contra Azure.
+  - Líder · Contratos revisados y [evidencia local](#evidencia-local-de-51) preparada para publicación en el repositorio. Sigue abierta la comprobación de los flujos agrícolas persistentes en Neon y Azure.
 - [ ] 5.2 Tras el despliegue de Luis y la verificación de la conectividad de frontend, Luis, líder y Xintao ejecutan los flujos de Alpha desde Vercel Preview, incluidos indicadores y exportaciones.
   - Depende de la [verificación de Vercel Preview de la base backend](../establish-backend-foundation/tasks.md#5-integración-y-entrega).
 - [ ] 5.3 Registrar evidencia contra los criterios de KAN-26 y el PRD. Cerrar cuando APIs y servicios estén implementados, documentados, probados e integrados con base de datos y frontend.
@@ -126,3 +127,21 @@ los acuerdos aplicables.
 | --- | --- | --- | --- | --- |
 | Pendiente | Eduardo · DBA | 5.1 · KAN-23 | Con autorización explícita para Neon de integración, verificar la secuencia de migraciones revisadas y los permisos de ejecución. | Registrar versiones y resultado de la revisión sin credenciales. |
 | Pendiente | Xintao · Backend | 5.1–5.2 · KAN-26 | Contrastar la API de Azure con OpenAPI y repetir con el líder y Luis los flujos desde Preview cuando esté disponible. | Registrar por separado resultados HTTP y de navegador. Las escrituras en entornos compartidos y los despliegues requieren autorización explícita. |
+| Pendiente | Luis Sánchez · PO | 5.3 · FR-012 e INT-001 | Identificar con el líder el ticket y responsable de la [importación tabular de Alpha](../define-alpha-frontend-design/specs/onboarding-farm-structure-ui/spec.md#requirement-importación-tabular-inicial). El PRD v1.0 la incluye y el alcance de API de [KAN-26](proposal.md) cubre la exportación. | Enlazar la decisión y el contrato de importación cuando exista. Verificar por separado el mapeo, la previsualización y el rechazo por fila. |
+
+### Evidencia local de 5.1
+
+El 12 de diciembre de 2026 se contrastaron los [contratos por perfil](../../../README.md#qué-contrato-usar) con `/openapi/v1.json` en Development. El [YAML](../../../docs/openapi/identity-organizations.v1.yaml) cubre 12 operaciones con PostgreSQL y 11 en memoria. Solo PostgreSQL permite crear organizaciones. Solo la demo admite asignar `farm_manager`. El [JSON agrícola](../../../docs/openapi/agriculture.v1.json) coincide con las 78 operaciones y 70 esquemas agrícolas de la demo. El host documenta además `GET /api/v1/status` en ambos perfiles.
+
+| Flujo y requisito del PRD v1.0 | Operaciones de referencia en OpenAPI | Evidencia reproducible |
+| --- | --- | --- |
+| Base · FR-001–004 | `login`, `getSession`, `listOrganizations`, `addMembership`, `changeMembershipRole`, `deactivateMembership`, `logout` | [Sesión y membresías](../../../tests/Everfield.Api.Tests/IdentitySessionTests.cs) con cuentas existentes, revocación y aislamiento |
+| 2.2 · FR-004, FR-007–010, FR-014–017 | `getSetup`, `createFarm`, `createProductionUnit`, `createCrop`, `createVariety`, `replaceFarmScopes`, `createCycle`, `transitionCycle` | [Configuración, permisos, versiones, policultivo y transiciones](../../../tests/Everfield.Api.Tests/AgricultureTests.cs) |
+| 2.3 · FR-020–022, FR-034–035 | `createActivity`, `confirmActivity`, `createIncident`, `attachIncidentEvidence`, `downloadIncidentEvidence` | [Consumo único, saldo insuficiente y adjuntos privados](../../../tests/Everfield.Api.Tests/FieldWorkTests.cs) |
+| 3.3 · FR-026–029, FR-032–035 | `confirmHarvest`, `voidHarvest`, `listStockBalances`, `postStockMovement`, `reverseStockMovement` | [Clasificación, lotes, movimientos y reversión](../../../tests/Everfield.Api.Tests/TransactionTests.cs) |
+| 3.3 · FR-039–041, FR-044–046 | `createCost`, `assignCost`, `reverseCost`, `getCycleCostSummary`, `createBuyer`, `listSales`, `confirmSale`, `cancelSale` | [Cargos por moneda, ventas, concurrencia y reintentos](../../../tests/Everfield.Api.Tests/TransactionTests.cs) |
+| 4.2 · FR-041, FR-051–053, exportación de INT-001 | `getAgriculturalDashboard`, `getAgriculturalReport`, `exportAgriculturalReport` | [Cierres, trazabilidad, autorización y archivos CSV, XLSX y PDF](../../../tests/Everfield.Api.Tests/ReportingTests.cs) |
+
+Compilación sin errores ni advertencias. Pasaron las 63 pruebas de la [suite con PostgreSQL 17 desechable](../../../README.md#validar-la-migración-inicial-de-postgresql), sin omisiones. PostgreSQL cubrió la base inicial y la API agrícola usó memoria. Las ejecuciones de Postman confirmadas por el PO fueron 45/45 (2.2), 64/64 (2.3), 95/95 (3.3) y 119/119 (4.2). Comparten pasos de preparación y regresión. Los resultados se registran por recorrido.
+
+Para completar 5.1, adjuntar la versión desplegada, las migraciones verificadas y los resultados HTTP por flujo en integración. Las comprobaciones de navegador corresponden a 5.2.

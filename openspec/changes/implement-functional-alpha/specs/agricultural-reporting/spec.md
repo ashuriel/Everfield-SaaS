@@ -48,7 +48,7 @@ La API SHALL consultar ciclos por unidad, producción por lote, insumos consumid
 - **WHEN** se retira el alcance o la membresía
 - **THEN** la siguiente consulta y descarga respetan la revocación
 
-### Requirement: Exportación por formato (INT-002)
+### Requirement: Exportación por formato (FR-052 y parte de exportación de INT-001)
 Cada formato SHALL usar la misma consulta autorizada, versión, fecha de generación, filtros, unidades, registros y totales del reporte.
 
 #### Scenario: Archivos de intercambio

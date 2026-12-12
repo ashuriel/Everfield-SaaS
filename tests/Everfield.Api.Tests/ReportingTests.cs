@@ -251,6 +251,8 @@ public sealed partial class AgricultureTests
         Assert.NotNull(Total(panel, "income").Missing);
         Assert.Equal(0, Total(panel, "activeCycles").Value);
         await Check(BadRequest, "/reports/sales?from=2026-06-02&to=2026-06-01");
+        await Check(BadRequest, $"/dashboard?itemId={Guid.NewGuid()}");
+        await Check(BadRequest, $"/dashboard?buyerId={Guid.NewGuid()}");
         await Check(BadRequest, "/reports/history?currency=DOP");
         await Check(BadRequest, "/reports/production/export?format=html");
         await Check(NotFound, "/reports/margin");

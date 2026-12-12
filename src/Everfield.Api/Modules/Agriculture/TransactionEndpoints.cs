@@ -98,7 +98,11 @@ internal static partial class AgricultureEndpoints
 
         var sales = group.MapGroup("/sales");
         sales.MapGet("", (HttpContext h, string organizationId, Guid? buyerId, Guid? itemId, DateOnly? from, DateOnly? to, string? state) =>
-            Run(h, organizationId, s => s.Sales(buyerId, itemId, from, to, state))).Read<Trade<Sale>[]>("listSales");
+            Run(h, organizationId, s => s.Sales(buyerId, itemId, from, to, state)))
+            .Read<Trade<Sale>[]>("listSales").ProducesValidationProblem()
+            .WithDescription("Solo administración. Filtra por fecha de venta en America/Santo_Domingo. " +
+                "Ambos extremos son inclusivos. Si from es posterior a to se devuelve 400. " +
+                "Para consultar el efecto de confirmaciones y cancelaciones por período usa el reporte sales.");
         sales.MapGet("/{id:guid}", (HttpContext h, string organizationId, Guid id) =>
             Run(h, organizationId, s => s.GetSale(h, id))).Read<Trade<Sale>>("getSale").Headers();
         sales.MapPost("", (HttpContext h, string organizationId, SaleData body) =>
@@ -136,7 +140,8 @@ internal static partial class AgricultureEndpoints
                     Description = description, Schema = new OpenApiSchema { Type = JsonSchemaType.String }
                 });
             }
-            if (key) Header("Idempotency-Key", "Clave única de 8 a 255 caracteres. Repetirla solo para el mismo comando.");
+            if (key) Header("Idempotency-Key", "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. " +
+                "Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.");
             if (match) Header("If-Match", "ETag devuelto al leer el recurso, incluidas las comillas.");
             if (tagged && operation.Responses != null)
                 foreach (var (status, value) in operation.Responses)
