@@ -4,8 +4,8 @@
 
 - [x] 1.1 Xintao adapta el bootstrap de Testcontainers a los roles NOLOGIN de KAN-24. Verificar el inicio de sesión con ambos roles de prueba y la suite existente.
 - [x] 1.2 Xintao y DBA preparan datos QA reproducibles para dos organizaciones y prueban la línea base de ocho tablas.
-- [ ] 1.3 Líder y Xintao contrastan el PRD vigente con las claves, estados y contratos del primer bloque. Registrar diferencias concretas antes de implementar la operación afectada.
-  - [Contraste preliminar de PRD, DDL y contrato](first-block-contract.md). Pendiente confirmar la versión vigente del PRD y las decisiones con el líder.
+- [x] 1.3 Líder y Xintao contrastan el PRD vigente con las claves, estados y contratos del primer bloque. Registrar diferencias concretas antes de implementar la operación afectada.
+  - [Contrato del primer bloque](first-block-contract.md) contrastado con el PRD y el SAD aprobados. El PO confirmó el cierre de la revisión con Xintao y el DBA. La migración y el contrato HTTP se desarrollan en 2.1 y 2.2.
 
 ## 2. Fincas, cultivos y operación
 

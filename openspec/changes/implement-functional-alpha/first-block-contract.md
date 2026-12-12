@@ -1,34 +1,60 @@
 # Revisión de contrato del primer bloque de KAN-26
 
-**Estado:** contraste técnico preparado para revisión del líder. La copia revisada de *AgriNexo — Product Requirements Document* es v1.0, del 16 de noviembre de 2026, marcada *Draft for Approval*. Confirmar que sigue siendo la referencia antes de cerrar 1.3. Referencias de implementación: [matriz KAN-23](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md) y [DDL del dominio 2](../../../docs/db/sql/02_dominio2_fincas_ciclos_operaciones.sql).
+El PO confirmó las reglas de producto el 12 de diciembre de 2026 y el cierre
+de la revisión técnica con Xintao y el DBA en la [tarea 1.3](tasks.md).
+La revisión usó el PRD v1.0 aprobado del 16 de noviembre de 2026 y el SAD v1.0
+aprobado del 18 de noviembre de 2026. Véanse la
+[matriz KAN-23](../../../docs/db/KAN-23_ERD_y_Modelo_Datos.md) y el
+[DDL del dominio 2](../../../docs/db/sql/02_dominio2_fincas_ciclos_operaciones.sql).
 
-## Alcance y decisiones por confirmar
+## Reglas del primer bloque
 
-| PRD | Modelo observado | Diferencia o decisión de contrato |
+| PRD | Modelo de referencia | Comportamiento del contrato |
 | --- | --- | --- |
-| FR-008, fincas | UUID estable, nombre, localidad, responsable, área con unidad y par GPS. El DDL exige nombre y localidad y admite responsable y área nulos. | Confirmar si responsable y área son obligatorios al crear. Si se envía GPS, exigir ambas coordenadas. Verificar que el responsable pertenezca a la organización y que la unidad sea de área. |
-| FR-009, unidades productivas | Cada unidad pertenece a una finca. Clase `fisica` o `logica`, código único por finca y padre opcional. | Definir tipos públicos de Alpha y regla de jerarquía. La FK del padre valida organización y existencia, pero el DDL no comprueba que el padre sea de la misma finca ni detecta ciclos de varios niveles. |
-| FR-010, cultivos | Catálogo por organización, código único y unidad de producción. Las variedades pertenecen a un cultivo. | Confirmar si el alta exige unidad de producción y qué campos canónicos expone. Validar que una variedad asignada pertenezca al cultivo elegido. Las FK de la asignación comprueban cultivo y variedad por separado dentro de la organización. |
-| FR-014/015, ciclos y policultivo | `unidades_ciclo` relaciona ciclo y unidad. `cultivos_unidad_ciclo` agrega cultivo, variedad y superficie o fracción. El esquema admite múltiples unidades, cultivos y ciclos simultáneos. | Confirmar cómo representar el ciclo sin parcela física exacta. Se propone usar una unidad lógica conforme al PRD. Confirmar si área, fracción o ambas se admiten y cuándo se validan límites acumulados. |
-| FR-016, datos agronómicos | Fecha de establecimiento, método, área, densidad y estimación de cosecha son columnas opcionales. El DDL valida pares de cantidad/unidad y el orden de fechas cuando se informan. | Fijar la matriz de campos aplicables y obligatorios por tipo y método. Verificar expresamente hidroponía y vivero. |
-| FR-017, estados y reapertura | El trigger controla transiciones, registra actor y exige motivo en suspensión, cancelación y reapertura. El catálogo RBAC revisado aún no contiene un permiso agrícola de reapertura. | Confirmar la correspondencia de `cosecha` y `completado` del PRD con `en_cosecha`, `cosechado` y `cerrado` del DDL. Acordar el permiso de reapertura y cómo se publica el estado. |
+| FR-004, permisos | El backend resuelve organización y membresía activa. KAN-23 plantea un ámbito por finca. | El permiso se evalúa en el servidor para la acción y las fincas afectadas, a partir de las unidades vinculadas. Una membresía activa por sí sola no concede acceso a todas las fincas. |
+| FR-007, configuración inicial | La organización tiene estado de configuración. | Permitir guardar y reanudar el borrador. Habilitar el registro de labores cuando exista una organización activa, una finca con al menos una unidad productiva activa y un cultivo registrado en su catálogo. |
+| FR-008, fincas | El DDL exige nombre, localidad y responsable. Admite superficie y GPS nulos. | Exigir nombre, localidad y un responsable con membresía activa en la organización. La superficie y el GPS son opcionales. Si se informa superficie, exigir su unidad de área. Si se informa GPS, exigir las dos coordenadas. |
+| FR-009, unidades productivas | Cada unidad pertenece a una finca. El DDL admite un padre opcional y valida que pertenezca a la misma organización. | Admitir unidades físicas y lógicas. Cuando se indique un padre, exigir que esté en la misma finca y rechazar ciclos en la jerarquía. |
+| FR-010, cultivos | El catálogo tiene ámbito de organización y exige una unidad de producción. Las variedades pertenecen a un cultivo. | Registrar cultivos con su unidad de producción. Si se asigna una variedad, verificar que pertenezca al cultivo elegido. |
+| FR-014/015, ciclos y policultivo | `unidades_ciclo` vincula ciclos con unidades. `cultivos_unidad_ciclo` vincula cultivos y variedades a esa relación. | Asociar cada ciclo o campaña con una o varias unidades productivas. Las fincas se obtienen a través de esas unidades. Admitir unidades lógicas para ciclos sin parcela física exacta y cultivos y ciclos simultáneos en la misma unidad. |
+| FR-016, datos agronómicos | El DDL admite datos agronómicos incompletos y valida los pares cantidad/unidad y el orden de fechas cuando se informan. | Permitir guardar el ciclo con datos agronómicos pendientes en borrador. Al activarlo, validar los campos aplicables al tipo y método de producción. La activación de un ciclo de hidroponía o vivero no debe depender de una densidad por superficie de terreno que no le aplique. |
+| FR-017, estados y reapertura | El trigger valida las transiciones, guarda el actor y exige motivo para suspender, cancelar y reabrir. | Usar `en_cosecha` para «Cosecha» y `cerrado` para «Completado». Conservar `cosechado` como estado previo al cierre. Permitir al Org Admin reabrir un ciclo completado y delegar esa acción a un Farm Manager con permiso explícito sobre las fincas afectadas. |
 
-## Estado de ciclo
+## Aplicación del contrato en las tareas 2.1 y 2.2
 
-El DDL permite altas manuales en `borrador` o `planificado` y usa `planificado` por defecto. Permite `cerrado → activo` con motivo y evento auditable. El contrato debe distinguir `cosechado` de `cerrado` si se conservan ambos estados públicos. El actor se aporta desde la sesión, mediante el contexto transaccional o la columna autorizada de actor del estado. El cliente no elige la identidad del actor.
-
-## Contrato HTTP para revisar
-
-- Usar el ámbito existente `/api/v1/organizations/{organizationId}/...` con identificadores opacos y comprobación de permisos en el servidor. Aplicar Problem Details, incluida la denegación de acceso a recursos ajenos.
-- Acordar con el líder las rutas y DTO de fincas, unidades, cultivos y ciclos, el alta de asociaciones y el cambio de estado. Propuesta para transiciones: una operación explícita con estado destino y motivo cuando corresponda.
-- Dejar fuera de este primer bloque los perímetros geoespaciales de FR-013, las plantillas de FR-011 y la clonación de FR-019, etiquetadas como fases posteriores en la copia revisada.
+- Documentar rutas, DTO, tipos de unidad y nombres de estados en OpenAPI dentro
+  de `/api/v1/organizations/{organizationId}/...`. Mantener identificadores
+  opacos y respuestas Problem Details. Para cambiar estado, usar una operación
+  explícita con estado destino y motivo cuando corresponda.
+- Reflejar en la migración y el servicio las restricciones de jerarquía y
+  pertenencia, el alcance de finca a través de las unidades y la delegación del
+  permiso de reapertura. Cubrir el caso de ciclos con unidades en fincas
+  distintas al verificar los permisos.
+- Documentar por tipo y método los campos exigidos en la activación y cuándo
+  registrar área o proporción de policultivo. Mantener los perímetros
+  geoespaciales (FR-013), las plantillas (FR-011) y la clonación (FR-019) en las
+  etapas definidas por el PRD.
 
 ## Pruebas de aceptación para el primer bloque
 
-1. Crear una finca con ubicación y UUID estable, con dos unidades activas diferenciadas. Probar pares incompletos de coordenadas y área/unidad.
-2. Registrar dos cultivos con distintas unidades de producción. Rechazar una variedad de otro cultivo y referencias de otro tenant.
-3. Crear un ciclo con dos parcelas y otro sobre unidad lógica. Registrar dos cultivos simultáneos en una unidad. Verificar campos aplicables a hidroponía o vivero.
-4. Rechazar transiciones inválidas y reapertura sin permiso o sin motivo. Registrar el actor, el motivo y los estados al reabrir correctamente.
+1. Guardar y reanudar un borrador de configuración. Rechazar el registro de
+   labores mientras falte un componente de la configuración inicial. Permitirlo
+   cuando esté completa y el actor tenga los permisos requeridos.
+2. Crear una finca con UUID estable, sin superficie ni GPS, y dos unidades
+   activas diferenciadas. Rechazar un responsable sin membresía activa, pares
+   incompletos de coordenadas o área/unidad, un padre de otra finca y un ciclo
+   en la jerarquía.
+3. Registrar dos cultivos con distintas unidades de producción. Rechazar una
+   variedad de otro cultivo y referencias de otro tenant.
+4. Crear un ciclo con dos parcelas y otro sobre una unidad lógica. Registrar
+   dos cultivos simultáneos en una unidad. Guardar un borrador incompleto,
+   rechazar la activación si faltan datos aplicables y permitir activar
+   hidroponía o vivero sin densidad por superficie de terreno.
+5. Denegar la consulta o modificación de una finca ajena al ámbito del actor,
+   aunque pertenezca al mismo tenant. Rechazar transiciones inválidas y
+   reaperturas sin permiso o motivo. Permitir la reapertura a un Farm Manager
+   con permiso delegado y ámbito suficiente. Guardar actor autenticado,
+   motivo y estados anterior y nuevo.
 
 ## Dependencias de la migración
 
