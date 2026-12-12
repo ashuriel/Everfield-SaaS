@@ -4,6 +4,102 @@ Frontend del Functional Alpha de Everfield (KAN-29). React + TypeScript + Vite, 
 
 El plan, los requisitos y las decisiones están en [`openspec/changes/establish-frontend-foundation`](../../openspec/changes/establish-frontend-foundation/). Lo que la aplicación necesita de Backend está en [`backend-needs.md`](../../openspec/changes/establish-frontend-foundation/backend-needs.md).
 
+## Cómo correrlo (paso a paso)
+
+Para quien lo ejecuta por primera vez en Windows. Cada bloque se copia tal cual en PowerShell.
+
+**1. Requisitos.** Node.js 22 o superior (`"engines": { "node": ">=22" }` en `package.json`; no hay `.nvmrc`; probado con Node 26), SDK de .NET 10 y Git. Si falta alguno:
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+
+```powershell
+winget install Microsoft.DotNet.SDK.10
+```
+
+```powershell
+winget install Git.Git
+```
+
+Comprueba con `node -v`, `dotnet --version` y `git --version` en una terminal nueva.
+
+**2. Clonar y cambiar a la rama `test`.**
+
+```powershell
+git clone https://github.com/ashuriel/Everfield-SaaS.git
+```
+
+```powershell
+cd Everfield-SaaS; git switch test
+```
+
+**3. Instalar dependencias.**
+
+```powershell
+cd apps/web; npm ci
+```
+
+**4. Certificado HTTPS local (solo la primera vez).** Detalle en [Primera vez](#primera-vez), paso 2. Desde `apps/web`:
+
+```powershell
+dotnet dev-certs https --trust
+```
+
+```powershell
+dotnet dev-certs https --export-path .cert/localhost.pem --format Pem --no-password
+```
+
+**5. Terminal 1: la API.** Desde la raíz del repositorio (`Everfield-SaaS`). La contraseña es local, la eliges tú y debe tener **12 caracteres o más** (máximo 256). No se muestra al escribirla ni queda en el historial.
+
+PowerShell 7 (`$PSVersionTable.PSVersion` empieza por 7):
+
+```powershell
+$env:PostgresIdentity__Enabled = 'false'
+$env:DevelopmentIntegration__Password = Read-Host 'Contraseña local (12 a 256 caracteres)' -MaskInput
+dotnet run --project src/Everfield.Api --launch-profile integration
+```
+
+Windows PowerShell 5.1 (no tiene `-MaskInput`):
+
+```powershell
+$env:PostgresIdentity__Enabled = 'false'
+$clave = Read-Host 'Contraseña local (12 a 256 caracteres)' -AsSecureString
+$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($clave)
+$env:DevelopmentIntegration__Password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr); Remove-Variable clave, bstr
+dotnet run --project src/Everfield.Api --launch-profile integration
+```
+
+Deja esa terminal abierta: la API escucha en `https://localhost:7230`. Al terminar, `Ctrl+C` y `Remove-Item Env:DevelopmentIntegration__Password`.
+
+**6. Terminal 2: la web.** En `apps/web`:
+
+```powershell
+npm run dev
+```
+
+Abre `https://localhost:5173` (con `https`).
+
+**7. Entrar y configurar.** Usuario `productor.demo` y la contraseña del paso 5. Elige **Finca Los Pinos**. La organización empieza vacía: en Inicio pulsa "Completar la configuración" y crea finca, unidad productiva, cultivo (con su unidad, por ejemplo quintales), ciclo activo y comprador. Otras cuentas en [Arrancar con la API real](#arrancar-con-la-api-real).
+
+**8. Recorrido de prueba.** Registrar → Cosecha (por ejemplo 10 qq: 8.5 comercializables y 1.5 de merma) → Registrar → Venta con el producto y el comprador creados → Ventas → Inicio, que ya muestra producción, disponible e ingresos; lo que falte aparece como "Datos insuficientes" con su motivo. Más pasos en [Probar en el navegador](#probar-en-el-navegador).
+
+**9. Sin backend (datos simulados).** Solo hace falta el paso 3:
+
+```powershell
+npm run dev:e2e
+```
+
+Abre `http://localhost:5180` y entra con `productor.demo` y cualquier contraseña (salvo `incorrecta`). Los datos ya vienen sembrados y vuelven al inicio al recargar. Ver [Inicio de sesión simulado](#inicio-de-sesión-simulado-modo-all) y [Datos sembrados](#datos-sembrados-solo-modo-all).
+
+**10. Problemas comunes** (más en [Problemas frecuentes](#problemas-frecuentes)):
+
+- **Puerto ocupado** (`Port 5173 is in use` o la API no arranca en 7230): ya hay otra instancia abierta; ciérrala con `Ctrl+C` en su terminal. Para ver qué proceso usa el puerto: `Get-NetTCPConnection -LocalPort 5173 | Select-Object OwningProcess`.
+- **`The development password must contain 12 to 256 characters.`**: la contraseña del paso 5 es corta. Vuelve a ejecutar el bloque del paso 5 con una de 12 o más.
+- **`ECONNREFUSED` o `502` en `/api/v1/...`**: la API no está corriendo. Revisa la terminal 1.
+- **Todo vacío tras reiniciar la API**: el modo `integration` guarda todo en memoria. Repite la configuración del paso 7.
+
 ## Requisitos
 
 - Node.js 22 o superior y npm (probado con Node 26 y npm 11).
