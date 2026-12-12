@@ -178,7 +178,7 @@ describe('cliente de API', () => {
 describe('mensajes por operación', () => {
   it('el 401 del inicio de sesión no revela si la cuenta existe', () => {
     const message = messageFor(new ApiError(401, { status: 401 }), 'login')
-    expect(message.title).toBe('No pudimos iniciar sesión')
+    expect(message.title).toBe('Usuario o contraseña incorrectos')
   })
 
   it('el 409 de membresías explica que la persona ya es miembro', () => {

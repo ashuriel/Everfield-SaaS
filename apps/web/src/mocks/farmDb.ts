@@ -4,6 +4,7 @@
  */
 import { divideScaled, fromScaled, multiplyScaled, toScaled } from './decimal.ts'
 import { PROBLEM_TYPES, newId } from './http.ts'
+import { unitLabel } from '../lib/format.ts'
 import { DEMO_USER_NAMES, seedFarmData, type OrganizationSeed } from './seeds.ts'
 import type {
   Cycle,
@@ -196,6 +197,8 @@ export function dashboard(org: OrgState): Dashboard {
 
   const costPerUnit = costs !== null && production !== null ? divideScaled(costs, production) : null
   const margin = income !== null && costs !== null ? income - costs : null
+  const unsold = toScaled(product?.onHand) ?? 0
+  const marginPartial = margin !== null && unsold > 0
 
   const fmt = (value: number | null) => (value === null ? '?' : (value / 10_000).toString())
   return {
@@ -222,9 +225,13 @@ export function dashboard(org: OrgState): Dashboard {
         'DOP',
         margin,
         margin === null ? 'Ingresos − costos' : `${fmt(income)} − ${fmt(costs)}`,
-        income === null ? 'Falta registrar una venta.' : 'Faltan costos registrados.',
-        [...(income === null ? ['sale'] : []), ...(costs === null ? ['cost'] : [])],
-        margin === null ? 'insufficient' : 'partial',
+        margin === null
+          ? income === null
+            ? 'Falta registrar una venta.'
+            : 'Faltan costos registrados.'
+          : `faltan ${fmt(unsold)} ${unitLabel(unit, unsold / 10_000)} por vender`,
+        [...(income === null ? ['sale'] : []), ...(costs === null ? ['cost'] : []), ...(marginPartial ? ['sale'] : [])],
+        margin === null ? 'insufficient' : marginPartial ? 'partial' : 'complete',
       ),
     ],
   }

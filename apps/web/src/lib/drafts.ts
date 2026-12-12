@@ -58,3 +58,16 @@ export function clearDrafts(): void {
   }
   for (const key of keys) store.removeItem(key)
 }
+
+/** Tras iniciar sesión: descarta los borradores de cualquier otra cuenta de esta pestaña. */
+export function clearDraftsExcept(userId: string): void {
+  const store = storage()
+  if (!store) return
+  const own = `${DRAFT_PREFIX}${userId}.`
+  const keys: string[] = []
+  for (let index = 0; index < store.length; index += 1) {
+    const key = store.key(index)
+    if (key?.startsWith(DRAFT_PREFIX) && !key.startsWith(own)) keys.push(key)
+  }
+  for (const key of keys) store.removeItem(key)
+}

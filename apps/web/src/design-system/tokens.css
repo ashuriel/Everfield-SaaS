@@ -35,7 +35,8 @@
   --color-action-primary: #c9361e; /* flamboyán */
   --color-action-primary-hover: #a92d18;
 
-  /* Estados (siempre acompañados de ícono y texto) */
+  /* Estados (siempre acompañados de ícono y texto). Valores de la colección Color,
+     modo "Vaina (B)": feedback/info-* coincide con el modo A (verificado en Figma). */
   --color-feedback-error-fg: #a61b1b;
   --color-feedback-error-bg: #fbe9e7;
   --color-feedback-success-fg: #3f6a1f;

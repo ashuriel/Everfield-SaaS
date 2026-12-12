@@ -1,0 +1,138 @@
+import { Link } from 'react-router'
+import { useActiveOrganization } from '../../app/organizationContext.ts'
+import { orgPath } from '../../app/paths.ts'
+import { ErrorState } from '../../components/ErrorState.tsx'
+import { Card, List, ListRow } from '../../components/Page.tsx'
+import { Figure } from '../../design-system/components/Figure.tsx'
+import { PageState } from '../../design-system/components/PageState.tsx'
+import { StatusTag } from '../../design-system/components/StatusTag.tsx'
+import { CYCLE_STATUS_TONES } from '../../domain/labels.ts'
+import type { IndicatorView } from '../../domain/models.ts'
+import { formatDate, unitLabel } from '../../lib/format.ts'
+import { openCycles, useCycles } from '../farm/api.ts'
+import { useDashboard } from './api.ts'
+import styles from './HomePage.module.css'
+
+function money(indicator: IndicatorView | undefined) {
+  return indicator?.unit === 'DOP'
+}
+
+function IndicatorFigure({
+  label,
+  indicator,
+  onDark,
+  size,
+}: {
+  label: string
+  indicator: IndicatorView | undefined
+  onDark?: boolean
+  size?: 'l' | 'm'
+}) {
+  const partial = indicator?.completeness === 'partial'
+  return (
+    <Figure
+      label={label}
+      value={indicator?.value ?? null}
+      format={money(indicator) ? 'money' : 'quantity'}
+      unit={money(indicator) ? undefined : indicator?.unit}
+      formula={indicator?.formula ?? undefined}
+      missingReason={indicator?.missingReason ?? 'El indicador no está disponible.'}
+      qualifier={partial ? `parcial: ${indicator?.missingReason ?? 'faltan datos'}` : undefined}
+      onDark={onDark}
+      size={size}
+    />
+  )
+}
+
+/** Inicio (M05, D03): ciclo activo y cifras del panel. */
+export function HomePage() {
+  const { organization } = useActiveOrganization()
+  const dashboard = useDashboard(organization.id)
+  const cycles = useCycles(organization.id)
+
+  if (dashboard.isPending) return <PageState kind="loading" loadingLabel="Cargando el inicio…" />
+  if (dashboard.isError) return <ErrorState error={dashboard.error} onRetry={() => dashboard.refetch()} retrying={dashboard.isFetching} />
+
+  const { activeCycle, indicators } = dashboard.data
+  if (!activeCycle && Object.keys(indicators).length === 0) {
+    return (
+      <PageState
+        kind="empty"
+        title="Todavía no hay un ciclo en curso"
+        description="Cuando la organización tenga un ciclo activo, aquí verás su producción, existencias, costos e ingresos."
+        action={
+          <Link to={orgPath(organization.id, 'finca')} className="app-button-link">
+            Ver finca y ciclos
+          </Link>
+        }
+      />
+    )
+  }
+
+  const productionUnit = indicators.production?.unit
+  const perUnit = productionUnit && productionUnit !== 'DOP' ? unitLabel(productionUnit, 1) : 'unidad'
+  const open = cycles.data ? openCycles(cycles.data) : []
+
+  return (
+    <div className="app-stack">
+      <h1 className="visually-hidden">Inicio de {organization.name}</h1>
+      <section className={styles.band} aria-label="Ciclo actual">
+        <div className={styles.bandText}>
+          <p className={styles.eyebrow}>
+            {activeCycle
+              ? `Ciclo actual${activeCycle.plannedStartDate ? ` · desde ${formatDate(activeCycle.plannedStartDate)}` : ''}`
+              : 'Sin ciclo activo'}
+          </p>
+          <p className={styles.headline}>{activeCycle ? activeCycle.name : 'No hay un ciclo en curso'}</p>
+          {activeCycle ? (
+            <p className={styles.status}>
+              Estado: <strong>{activeCycle.statusLabel}</strong> ·{' '}
+              <Link to={orgPath(organization.id, 'ciclos', activeCycle.id)} className={styles.bandLink}>
+                Ver detalle del ciclo
+              </Link>
+            </p>
+          ) : null}
+        </div>
+        <div className={styles.bandFigures}>
+          <IndicatorFigure label="Producción" indicator={indicators.production} onDark size="m" />
+          <IndicatorFigure label="Disponible" indicator={indicators.onHand} onDark size="m" />
+        </div>
+      </section>
+
+      <div className={styles.figures}>
+        <Card>
+          <IndicatorFigure label="Costos registrados · RD$" indicator={indicators.costs} />
+        </Card>
+        <Card>
+          <IndicatorFigure label="Ingresos · RD$" indicator={indicators.income} />
+        </Card>
+        <Card>
+          <IndicatorFigure label={`Costo por ${perUnit} · RD$`} indicator={indicators.costPerUnit} />
+        </Card>
+        <Card>
+          <IndicatorFigure label="Margen · RD$" indicator={indicators.partialMargin} />
+        </Card>
+      </div>
+
+      {open.length ? (
+        <Card title="Ciclos activos" action={<Link to={orgPath(organization.id, 'finca')} className="app-link">Ver todos</Link>}>
+          <List label="Ciclos activos">
+            {open.map((cycle) => (
+              <ListRow
+                key={cycle.id}
+                to={orgPath(organization.id, 'ciclos', cycle.id)}
+                trailing={<StatusTag tone={CYCLE_STATUS_TONES[cycle.status]}>{cycle.statusLabel}</StatusTag>}
+              >
+                <strong>{cycle.name}</strong>
+                <span className="app-muted">
+                  {cycle.cropNames.join(', ')}
+                  {cycle.plannedStartDate ? ` · desde ${formatDate(cycle.plannedStartDate)}` : ''}
+                </span>
+              </ListRow>
+            ))}
+          </List>
+        </Card>
+      ) : null}
+    </div>
+  )
+}

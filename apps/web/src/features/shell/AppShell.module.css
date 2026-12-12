@@ -1,0 +1,327 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-app);
+}
+
+.skip {
+  position: absolute;
+  left: var(--space-3);
+  top: -100px;
+  z-index: 100;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.skip:focus {
+  top: var(--space-3);
+}
+
+/* ---------- Barra superior: móvil (organización sobre vaina) ---------- */
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--color-bg-dark);
+  color: var(--color-text-inverse);
+}
+
+.topInner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--layout-max);
+  min-height: 64px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4);
+}
+
+.logo,
+.tabs,
+.desktopOnly {
+  display: none;
+}
+
+.org {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--touch-min);
+  color: inherit;
+  text-decoration: none;
+}
+
+.orgEyebrow {
+  font-size: var(--text-eyebrow-size);
+  line-height: var(--text-eyebrow-line);
+  font-weight: var(--text-eyebrow-weight);
+  letter-spacing: var(--text-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--color-text-on-dark-muted);
+}
+
+.orgName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--text-h3-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border-radius: var(--radius-md);
+  background: var(--color-chart-highlight);
+  color: var(--color-text-primary);
+}
+
+.topBar a:focus-visible,
+.topBar button:focus-visible {
+  outline-color: var(--color-chart-highlight);
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--layout-max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) calc(var(--space-10) + 72px);
+}
+
+.main:focus {
+  outline: none;
+}
+
+/* ---------- Barra inferior (< 1024 px) ---------- */
+.bottomNav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: stretch;
+  min-height: 72px;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+}
+
+.bottomItem,
+.registerButton {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bottomItem[aria-current='page'] {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+/* Marca superior de la sección activa */
+.bottomItem[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 25%;
+  right: 25%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--color-bg-dark);
+}
+
+.registerButton {
+  color: var(--color-text-accent);
+  font-weight: 700;
+}
+
+.registerBlock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--color-action-primary);
+  color: var(--color-text-on-action);
+}
+
+/* ---------- Panel Registrar ---------- */
+.registerList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.registerAction {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--color-border-default);
+  border-radius: var(--radius-xl);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.registerAction:hover {
+  border-color: var(--color-border-brand);
+  background: var(--color-bg-subtle);
+}
+
+.registerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-brand);
+  flex-shrink: 0;
+}
+
+.registerText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.registerLabel {
+  font-weight: 700;
+  font-size: var(--text-label-l-size);
+}
+
+.registerDescription {
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-s-size);
+  line-height: var(--text-body-s-line);
+}
+
+/* ---------- Escritorio (≥ 1024 px) ---------- */
+@media (min-width: 64rem) {
+  .topBar {
+    background: var(--color-bg-surface);
+    color: var(--color-text-primary);
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .topBar a:focus-visible,
+  .topBar button:focus-visible {
+    outline-color: var(--color-focus-ring);
+  }
+
+  .topInner {
+    min-height: 72px;
+    gap: var(--space-5);
+  }
+
+  .logo {
+    display: inline-flex;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .logo > span {
+    color: var(--color-text-primary);
+  }
+
+  .org {
+    flex: 0 1 auto;
+    padding-left: var(--space-5);
+    border-left: 1px solid var(--color-border-default);
+  }
+
+  .orgEyebrow {
+    color: var(--color-text-secondary);
+  }
+
+  .orgName {
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: var(--text-body-m-size);
+  }
+
+  .tabs {
+    display: flex;
+    flex: 1;
+    align-self: stretch;
+    gap: var(--space-2);
+  }
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--space-3);
+    border-bottom: 3px solid transparent;
+    color: var(--color-text-secondary);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .tab:hover {
+    color: var(--color-text-primary);
+  }
+
+  .tab[aria-current='page'] {
+    border-bottom-color: var(--color-bg-dark);
+    color: var(--color-text-primary);
+    font-weight: 700;
+  }
+
+  .desktopOnly {
+    display: inline-flex;
+  }
+
+  .account {
+    background: var(--color-bg-dark);
+    color: var(--color-text-inverse);
+  }
+
+  .bottomNav {
+    display: none;
+  }
+
+  .main {
+    padding: var(--space-8) var(--space-6) var(--space-10);
+  }
+}

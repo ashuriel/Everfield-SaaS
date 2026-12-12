@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * La aplicación solo llama a la API con rutas relativas /api/v1 (spec web-api-client).
- * Busca URLs http:// y https:// en src/, salvo la simulación y los tipos generados.
+ * Busca URLs http:// y https:// en src/, salvo la simulación, los tipos generados y las
+ * pruebas (que usan URLs ajenas como entrada maliciosa, p. ej. ?volver=https://…).
  */
 const SRC = resolve(process.cwd(), 'src')
 const EXCLUDED_DIRS = new Set(['mocks', 'generated'])
@@ -21,7 +22,7 @@ function scan(root: string): string[] {
         if (!EXCLUDED_DIRS.has(entry)) walk(path)
         continue
       }
-      if (!/\.(ts|tsx|css|html)$/.test(entry) || resolve(path) === SELF) continue
+      if (!/\.(ts|tsx|css|html)$/.test(entry) || /\.test\.tsx?$/.test(entry) || resolve(path) === SELF) continue
       const lines = readFileSync(path, 'utf8').split('\n')
       lines.forEach((line, index) => {
         for (const match of line.matchAll(ABSOLUTE_URL)) {

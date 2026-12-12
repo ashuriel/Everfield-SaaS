@@ -121,6 +121,44 @@ Solo con simulación activa: añadir `?escenario=403|404|412|500|sin-conexion|va
 
 Afectan a las rutas simuladas con ámbito de organización: las agrícolas siempre y las de membresías en el modo `all`. `412` solo afecta a las escrituras, `vacio` devuelve listas vacías y un panel sin ciclo, y `lento` retrasa 2 segundos cada respuesta.
 
+## Pantallas y rutas
+
+Todas las rutas con datos de una organización van bajo `/o/:organizationId`. Fuera de ella:
+`/iniciar-sesion` (acepta `?volver=` solo hacia `/o/…` u `/organizaciones`) y `/organizaciones`
+(selector; `?cambiar=1` lo muestra aunque haya una sola organización).
+
+| Ruta bajo `/o/:organizationId` | Pantalla | Datos |
+|---|---|---|
+| (índice) | Inicio: ciclo activo y cifras del panel | simulación |
+| `finca`, `fincas/:farmId`, `ciclos/:cycleId` | Finca y ciclos, detalle de finca, detalle del ciclo | simulación |
+| `registrar/labor`, `registrar/cosecha` | Formularios de labor y cosecha | simulación |
+| `inventario`, `inventario/:itemId` | Inventario y movimientos (`#mov-<id>`) | simulación |
+| `ventas`, `ventas/nueva` | Ventas y nueva venta | simulación |
+| `cuenta` | Cuenta y organización, cerrar sesión | API real |
+| `miembros` | Miembros (solo `admin`) | API real |
+
+Los formularios guardan un borrador en `sessionStorage` de la pestaña y lo descartan al confirmar,
+al pulsar "Descartar" o al cerrar sesión.
+
+## Probar en el navegador
+
+**Contra la API local** (identidad, organizaciones y miembros reales; lo agrícola necesita `npm run dev:mocks`):
+
+1. En una terminal, desde la raíz del repo, guarda la contraseña de integración sin escribirla en el historial y arranca la API:
+   `$env:DevelopmentIntegration__Password = Read-Host -MaskInput "Contraseña"` y luego
+   `dotnet run --project src/Everfield.Api --launch-profile integration`.
+2. En otra terminal, en `apps/web`: `npm run dev` y abre `https://localhost:5173`.
+3. Entra con `productor.demo` y la contraseña de integración: el selector muestra dos organizaciones.
+   Prueba "Cuenta" → "Miembros" en la organización `admin` y el 403 en la `member`.
+
+**Con simulación** (`npm run dev:mocks`, todo en el navegador):
+
+1. En `apps/web`: `npm run dev:mocks` y abre `https://localhost:5173` en Chrome o Edge
+   (el service worker de MSW necesita un certificado de confianza; ver "Primera vez").
+2. Entra con `productor.demo` y cualquier contraseña distinta de `incorrecta`.
+3. Recorrido: Finca Los Pinos → Registrar → Cosecha (por ejemplo 10 qq: 9 comercializables y 1 de merma con motivo)
+   → "Ver la entrada por cosecha" → Registrar → Venta → Ventas. Recargar la página reinicia los datos.
+
 ## Problemas frecuentes
 
 - **Aviso "No se encontró .cert/localhost.pem"**: falta el paso 2 de "Primera vez".

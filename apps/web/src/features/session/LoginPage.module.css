@@ -1,0 +1,97 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--color-bg-app);
+}
+
+/* Banda vaina con surcos (Figma M01/D01) */
+.band {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-5) var(--space-8);
+  min-height: 22rem;
+  background-color: var(--color-bg-dark);
+  background-image:
+    repeating-linear-gradient(
+      100deg,
+      transparent 0 34px,
+      rgb(122 158 79 / 0.55) 34px 37px
+    );
+  color: var(--color-text-inverse);
+  overflow: hidden;
+}
+
+.claim {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 28rem;
+}
+
+.eyebrow {
+  font-size: var(--text-eyebrow-size);
+  line-height: var(--text-eyebrow-line);
+  font-weight: var(--text-eyebrow-weight);
+  letter-spacing: var(--text-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--color-text-on-dark-muted);
+}
+
+.headline {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.main {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) var(--space-5) var(--space-10);
+}
+
+.form {
+  width: 100%;
+  max-width: 26rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.title {
+  font-size: var(--text-h2-size);
+  line-height: var(--text-h2-line);
+}
+
+.intro,
+.help {
+  color: var(--color-text-secondary);
+}
+
+.notice:focus {
+  outline: none;
+}
+
+@media (min-width: 64rem) {
+  .page {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .band {
+    min-height: 100dvh;
+    padding: var(--space-10);
+  }
+
+  .headline {
+    font-size: 2.75rem;
+  }
+
+  .main {
+    align-items: center;
+  }
+}

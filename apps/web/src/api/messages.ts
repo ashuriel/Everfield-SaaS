@@ -76,8 +76,8 @@ const BY_OPERATION: Partial<Record<ApiOperation, Partial<Record<StatusKey, Parti
   login: {
     400: { title: 'Escribe tu usuario y tu contraseña', description: 'Los dos campos son obligatorios.' },
     401: {
-      title: 'No pudimos iniciar sesión',
-      description: 'El usuario o la contraseña no son correctos, o la cuenta no está disponible.',
+      title: 'Usuario o contraseña incorrectos',
+      description: 'Revisa los datos e inténtalo de nuevo.',
     },
     409: {
       title: 'Ya hay una sesión abierta',

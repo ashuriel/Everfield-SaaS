@@ -16,6 +16,7 @@ import type {
   IndicatorKey,
   InventoryItemType,
   InventoryMovementType,
+  InventorySourceType,
   MembershipRole,
   ProductionUnitClass,
   SaleStatus,
@@ -97,6 +98,8 @@ export interface CycleUnitView {
     cropName: string
     varietyName: string | null
     allocatedArea: QuantityView | null
+    /** Proporción de la unidad (0 < f ≤ 1) cuando no hay área asignada. */
+    allocatedFraction: number | null
     expectedHarvestDate: string | null
   }[]
 }
@@ -128,6 +131,8 @@ export interface FieldActivityView {
 
 export interface HarvestView {
   id: string
+  inventoryItemId: string | null
+  inventoryMovementId: string | null
   cycleId: string
   harvestType: HarvestType
   harvestTypeLabel: string
@@ -142,6 +147,7 @@ export interface HarvestView {
 
 export interface InventoryItemView {
   id: string
+  cropId: string | null
   sku: string
   name: string
   itemType: InventoryItemType
@@ -153,6 +159,9 @@ export interface InventoryItemView {
 
 export interface InventoryMovementView {
   id: string
+  sourceType: InventorySourceType
+  sourceLabel: string
+  sourceId: string | null
   movementType: InventoryMovementType
   movementTypeLabel: string
   direction: 'in' | 'out' | 'either'
