@@ -5,45 +5,57 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp.tsx'
 import { setupMockApi, signIn } from '../../test/mockApi.ts'
-import { toCycleView, toFarmView, toProductionUnitView } from './api.ts'
+import { toCycleView, toFarmView, toProductionUnitView, type Catalog } from './api.ts'
 
 const server = setupMockApi('all')
 
-describe('adaptadores de estructura', () => {
+const catalog: Catalog = {
+  measurements: [
+    { id: 'um-tarea', code: 'tarea_do', name: 'Tarea dominicana', dimension: 'area' },
+    { id: 'um-qq', code: 'quintal_do', name: 'Quintal dominicano', dimension: 'masa' },
+  ],
+  farms: [{ id: 'f', version: 1, data: { name: 'Sin área', locality: 'Moca', responsibleUserId: 'user-1', area: null } }],
+  units: [{ id: 'pu', farmId: 'f', version: 1, data: { code: 'vivero', name: 'Vivero', unitClass: 'logica', type: 'vivero' } }],
+  crops: [
+    { id: 'c1', version: 1, data: { code: 'platano', name: 'Plátano', productionUnitId: 'um-qq' } },
+    { id: 'c2', version: 1, data: { code: 'yuca', name: 'Yuca', productionUnitId: 'um-qq' } },
+  ],
+}
+
+describe('adaptadores de estructura (agriculture.v1.json)', () => {
   it('una finca sin área queda en null, nunca en 0', () => {
-    const view = toFarmView({
-      id: 'f', name: 'Sin área', locality: 'Moca', responsibleUserId: 'user-1', area: null, location: null, active: true,
-      productionUnitCount: 0, activeCycleCount: 0,
-    })
-    expect(view.area).toBeNull()
+    expect(toFarmView(catalog, catalog.farms[0]!, []).area).toBeNull()
   })
 
   it('la unidad lógica de tipo vivero se rotula "Lógica · Vivero"', () => {
-    const view = toProductionUnitView({
-      id: 'u', farmId: 'f', parentUnitId: null, code: 'vivero', name: 'Vivero', unitClass: 'logica', unitType: 'vivero', area: null,
-      active: true, activeCycleCount: 0,
-    })
+    const view = toProductionUnitView(catalog, catalog.units[0]!, new Map())
     expect(`${view.unitClassLabel} · ${view.unitTypeLabel}`).toBe('Lógica · Vivero')
   })
 
-  it('el ciclo conserva el policultivo, la fracción y la etiqueta del estado', () => {
-    const view = toCycleView({
-      id: 'c', code: 'mixto', name: 'Mixto', status: 'en_cosecha', statusReason: null, plannedStartDate: '2026-01-01', plannedEndDate: null,
-      notes: null, version: 1,
-      units: [
-        {
-          cycleUnitId: 'cu', productionUnitId: 'pu', productionUnitName: 'Parcela', unitClass: 'fisica', farmId: 'f', farmName: 'Finca',
-          crops: [
-            { cycleUnitCropId: 'a', cropId: 'c1', cropName: 'Plátano', varietyId: null, varietyName: null, allocatedArea: null, allocatedFraction: '0.6000', establishmentDate: null, expectedHarvestDate: null },
-            { cycleUnitCropId: 'b', cropId: 'c2', cropName: 'Yuca', varietyId: null, varietyName: null, allocatedArea: { value: '4.0000', unit: 'tarea_do' }, allocatedFraction: null, establishmentDate: null, expectedHarvestDate: null },
+  it('el ciclo conserva el policultivo, la fracción, el área por id de unidad y el estado', () => {
+    const view = toCycleView(
+      catalog,
+      {
+        id: 'c', version: 4, state: 'en_cosecha', allowedTransitions: ['cosechado'],
+        data: {
+          code: 'mixto', name: 'Mixto', plannedStart: '2026-01-01',
+          units: [
+            {
+              unitId: 'pu',
+              crops: [
+                { cropId: 'c1', fraction: '0.6', establishmentDate: '2026-01-01', method: 'trasplante' },
+                { cropId: 'c2', area: { value: '4', unitId: 'um-tarea' }, establishmentDate: '2026-01-01', method: 'siembra_directa' },
+              ],
+            },
           ],
         },
-      ],
-      totals: { harvested: null, costs: null, income: null, harvestCount: 0, activityCount: 0 },
-    })
+      },
+      { events: [], harvestCount: 0, activityCount: 0, totals: [{ code: 'produced', value: null, unit: '', formula: '', sourceIds: [], missing: 'sin_cosecha_confirmada' }] },
+    )
     expect(view.statusLabel).toBe('Cosecha')
     expect(view.cropNames).toEqual(['Plátano', 'Yuca'])
     expect(view.units[0]?.crops.map((crop) => crop.allocatedFraction)).toEqual([0.6, null])
+    expect(view.units[0]?.crops[1]?.allocatedArea).toEqual({ value: 4, unit: 'tarea_do' })
     expect(view.totals.harvested).toBeNull()
   })
 })
@@ -72,8 +84,8 @@ describe('pantallas de finca y ciclos', () => {
     renderApp('/o/org-1/ciclos/cycle-platano-2026')
     expect(await screen.findByRole('heading', { name: 'Plátano 2026' })).toBeInTheDocument()
     expect(screen.getByText('Activo')).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Cultivos de Parcela Norte' })).toHaveTextContent('Plátano (Barahonero) · 25 tareas')
-    expect(screen.getByText('12 qq')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Cultivos de Parcela Norte' })).toHaveTextContent('Plátano · 25 tareas')
+    expect(screen.getAllByText('13 qq').length).toBeGreaterThan(0)
     expect(screen.getByText('RD$ 3,700.00')).toBeInTheDocument()
     expect(await screen.findByText('Fertilización')).toBeInTheDocument()
   })
@@ -83,23 +95,25 @@ describe('pantallas de finca y ciclos', () => {
     server.use(
       http.get('/api/v1/organizations/:organizationId/cycles/:cycleId', () =>
         HttpResponse.json({
-          id: 'cycle-mixto', code: 'mixto', name: 'Mixto 2026', status: 'activo', statusReason: null, plannedStartDate: null, plannedEndDate: null,
-          notes: null, version: 1,
-          units: [
-            {
-              cycleUnitId: 'cu', productionUnitId: 'pu', productionUnitName: 'Parcela Sur', unitClass: 'fisica', farmId: 'f', farmName: 'Los Pinos',
-              crops: [
-                { cycleUnitCropId: 'a', cropId: 'c1', cropName: 'Plátano', varietyId: null, varietyName: null, allocatedArea: null, allocatedFraction: '0.5000', establishmentDate: null, expectedHarvestDate: null },
-                { cycleUnitCropId: 'b', cropId: 'c2', cropName: 'Aguacate', varietyId: null, varietyName: null, allocatedArea: null, allocatedFraction: '0.5000', establishmentDate: null, expectedHarvestDate: null },
-              ],
-            },
-          ],
-          totals: { harvested: null, costs: null, income: null, harvestCount: 0, activityCount: 0 },
+          id: 'cycle-mixto', version: 3, state: 'activo', allowedTransitions: [],
+          data: {
+            code: 'mixto', name: 'Mixto 2026', expectsHarvest: true,
+            units: [
+              {
+                unitId: 'pu-parcela-norte',
+                crops: [
+                  { cropId: 'crop-platano', fraction: 0.5, establishmentDate: '2026-03-01', method: 'trasplante' },
+                  { cropId: 'crop-aguacate', fraction: 0.5, establishmentDate: '2026-03-01', method: 'trasplante' },
+                ],
+              },
+            ],
+          },
         }),
       ),
     )
+    server.use(http.get('/api/v1/organizations/:organizationId/cycles/:cycleId/events', () => HttpResponse.json([])))
     renderApp('/o/org-1/ciclos/cycle-mixto')
-    const crops = await screen.findByRole('list', { name: 'Cultivos de Parcela Sur' })
+    const crops = await screen.findByRole('list', { name: 'Cultivos de Parcela Norte' })
     expect(within(crops).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Plátano · 50 % de la unidad',
       'Aguacate · 50 % de la unidad',

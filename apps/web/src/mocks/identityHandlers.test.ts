@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { csrfHeader, farmClient, identityClient, unwrap } from '../api/client.ts'
+import { agricultureClient, csrfHeader, identityClient, unwrap } from '../api/client.ts'
 import { ApiError } from '../api/errors.ts'
 import { MAX_FAILED_LOGINS, WRONG_PASSWORD } from './identityDb.ts'
 import { createMockServer, resetMockData } from './node.ts'
@@ -70,13 +70,13 @@ describe('identidad simulada', () => {
   })
 
   it('sin sesión, las rutas agrícolas responden 401', async () => {
-    const error = await errorOf(farmClient().GET('/organizations/{organizationId}/farms', { params: { path: { organizationId: 'org-1' } } }))
+    const error = await errorOf(agricultureClient().GET('/api/v1/organizations/{organizationId}/farms', { params: { path: { organizationId: 'org-1' } } }))
     expect(error.status).toBe(401)
   })
 
   it('una persona sin membresía recibe 404 en las rutas agrícolas de esa organización', async () => {
     await signIn('administrador.demo')
-    const error = await errorOf(farmClient().GET('/organizations/{organizationId}/farms', { params: { path: { organizationId: 'org-1' } } }))
+    const error = await errorOf(agricultureClient().GET('/api/v1/organizations/{organizationId}/farms', { params: { path: { organizationId: 'org-1' } } }))
     expect(error.status).toBe(404)
   })
 })
@@ -117,6 +117,25 @@ describe('membresías simuladas', () => {
 
     const list = unwrap(await api().GET('/organizations/{organizationId}/memberships', { params: { path: org1 } }))
     expect(list.find((item) => item.userId === 'user-2')).toMatchObject({ active: false, role: 'admin' })
+  })
+
+  it('un member recibe 403 en las rutas agrícolas (solo admin y farm_manager)', async () => {
+    await signIn('productor.demo')
+    const error = await errorOf(
+      agricultureClient().GET('/api/v1/organizations/{organizationId}/farms', { params: { path: { organizationId: 'org-2' } } }),
+    )
+    expect(error.status).toBe(403)
+  })
+
+  it('acepta el rol farm_manager al asignar una membresía', async () => {
+    await signIn('productor.demo')
+    const created = unwrap(
+      await api().POST('/organizations/{organizationId}/memberships', {
+        params: { path: org1, header: csrfHeader() },
+        body: { userId: 'user-2', role: 'farm_manager' },
+      }),
+    )
+    expect(created.role).toBe('farm_manager')
   })
 
   it('un member recibe 403 al listar membresías', async () => {

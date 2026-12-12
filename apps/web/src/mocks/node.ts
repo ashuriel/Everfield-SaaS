@@ -1,6 +1,6 @@
 /** Servidor MSW para Vitest (msw/node) con los mismos handlers que el navegador. */
 import { setupServer } from 'msw/node'
-import { resetFarmDb } from './farmDb.ts'
+import { EMPTY_DATA_KEY, resetAgriDb } from './agriDb.ts'
 import { createHandlers } from './handlers.ts'
 import { resetCsrfTokens } from './http.ts'
 import { resetIdentityDb } from './identityDb.ts'
@@ -12,8 +12,9 @@ export function createMockServer(mode: MockMode) {
 
 /** Reinicia los datos simulados entre pruebas. */
 export function resetMockData(): void {
-  resetFarmDb()
+  resetAgriDb()
   resetIdentityDb()
   resetCsrfTokens()
   globalThis.localStorage?.removeItem('everfield.escenario')
+  globalThis.localStorage?.removeItem(EMPTY_DATA_KEY)
 }

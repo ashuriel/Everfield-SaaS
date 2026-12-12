@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { chooseOrganization, goToSection, logIn, mainAccount, openRegister } from './support.ts'
+import { REAL_API, chooseOrganization, goToSection, logIn, mainAccount, openRegister } from './support.ts'
 
 /*
  * Recorrido de la demostración. Tras iniciar sesión solo se navega dentro de la
  * aplicación: los datos simulados viven en la página y una recarga los reinicia.
+ * Con E2E_API=real, las cifras dependen de lo que tenga la organización (después de
+ * la configuración inicial), así que solo se comprueban las que no dependen de ella.
  */
+const real = REAL_API
 test('recorrido: login → organización → inicio → cosecha con merma → inventario → venta', async ({ page }) => {
   await logIn(page, mainAccount())
   await expect(page).toHaveURL(/\/organizaciones/)
@@ -12,8 +15,11 @@ test('recorrido: login → organización → inicio → cosecha con merma → in
 
   // Inicio: ciclo activo y disponible antes de cosechar.
   const band = page.getByRole('region', { name: 'Ciclo actual' })
-  await expect(band).toContainText('Plátano 2026')
-  await expect(band).toContainText('12 qq')
+  await expect(band).toBeVisible()
+  if (!real) {
+    await expect(band).toContainText('Plátano 2026')
+    await expect(band).toContainText('12 qq')
+  }
 
   // Cosecha con merma.
   await openRegister(page, 'Cosecha')
@@ -34,12 +40,13 @@ test('recorrido: login → organización → inicio → cosecha con merma → in
   const firstIn = page.getByRole('list', { name: 'Movimientos' }).getByRole('listitem').first()
   await expect(firstIn).toContainText('Entrada por cosecha')
   await expect(firstIn).toContainText('+8.5 qq')
-  await expect(firstIn).toContainText('Saldo 20.5 qq')
+  // El saldo del movimiento es el del lote: cada cosecha entra en su propio lote.
+  await expect(firstIn).toContainText('Saldo 8.5 qq')
   await expect(firstIn).toBeFocused()
 
   // Venta: disponible y total antes de confirmar.
   await openRegister(page, 'Venta')
-  await expect(page.getByText('Disponible: 20.5 qq.')).toBeVisible()
+  if (!real) await expect(page.getByText('Disponible: 20.5 qq.')).toBeVisible()
   await page.getByLabel(/^Cantidad/).fill('8')
   await page.getByLabel(/Precio por unidad/).fill('1500')
   await expect(page.getByText('RD$ 12,000.00')).toBeVisible()
@@ -50,12 +57,13 @@ test('recorrido: login → organización → inicio → cosecha con merma → in
   // Lista de ventas.
   await page.getByRole('link', { name: 'Ver ventas' }).click()
   const sales = page.getByRole('list', { name: 'Ventas' })
-  await expect(sales.getByRole('listitem')).toHaveCount(1)
+  if (!real) await expect(sales.getByRole('listitem')).toHaveCount(1)
   await expect(sales).toContainText('8 qq')
   await expect(sales).toContainText('RD$ 12,000.00')
   await expect(sales).toContainText('Comprobante interno, no es factura fiscal')
 
   // Inventario descontado.
+  if (real) return
   await goToSection(page, 'Inventario')
   const product = page.getByRole('list', { name: 'Productos' }).getByRole('link', { name: /Plátano barahonero/ })
   await expect(product).toContainText('12.5 qq')
@@ -63,5 +71,6 @@ test('recorrido: login → organización → inicio → cosecha con merma → in
   const firstOut = page.getByRole('list', { name: 'Movimientos' }).getByRole('listitem').first()
   await expect(firstOut).toContainText('Salida por venta')
   await expect(firstOut).toContainText('−8 qq')
-  await expect(firstOut).toContainText('Saldo 12.5 qq')
+  // La venta descuenta del lote con más existencias (12 qq de la cosecha anterior).
+  await expect(firstOut).toContainText('Saldo 4 qq')
 })

@@ -82,7 +82,14 @@ function AddMemberForm({ organizationId, onDone, onCancel }: { organizationId: s
           error={errors.userId?.message}
           {...register('userId', { validate: (value) => (value.trim() ? true : 'Escribe el identificador del usuario.') })}
         />
-        <SelectField label="Rol" options={ROLE_OPTIONS} required error={errors.role?.message} {...register('role')} />
+        <SelectField
+          label="Rol"
+          options={ROLE_OPTIONS}
+          required
+          hint="Encargado de finca gestiona unidades, ciclos, labores y cosechas de sus fincas asignadas. Por ahora solo lo admite la API en memoria."
+          error={errors.role?.message}
+          {...register('role')}
+        />
         <div className="app-form-actions">
           <Button type="submit" icon="mas" loading={add.isPending} loadingText="Añadiendo…">
             Añadir miembro

@@ -9,7 +9,7 @@ import './design-system/index.css'
  */
 async function enableMocks(): Promise<void> {
   if (!import.meta.env.DEV) return
-  const mode = import.meta.env.VITE_API_MOCKS ?? 'farm'
+  const mode = import.meta.env.VITE_API_MOCKS ?? 'scenarios'
   if (mode === 'off') return
   const [{ startMocks }, { mountDevPanel }] = await Promise.all([
     import('./mocks/browser.ts'),

@@ -48,11 +48,15 @@ Toda ruta distinta del inicio de sesión SHALL verificar `GET /api/v1/identity/s
 
 ### Requirement: Selección de organización
 
-Tras iniciar sesión, la aplicación SHALL listar con `GET /api/v1/organizations` las organizaciones con su nombre y rol en español ("Administrador", "Miembro") y SHALL exigir una organización activa antes de mostrar datos de negocio.
+Tras iniciar sesión, la aplicación SHALL listar con `GET /api/v1/organizations` las organizaciones con su nombre y rol en español ("Administrador", "Miembro", "Encargado de finca" para `farm_manager`) y SHALL exigir una organización activa antes de mostrar datos de negocio.
 
 #### Scenario: Varias organizaciones
 - **WHEN** la lista trae `org-1` y `org-2`
 - **THEN** la aplicación muestra una tarjeta por organización con su rol y, al elegir una, abre su inicio
+
+#### Scenario: Rol farm_manager
+- **WHEN** la lista trae una organización con rol `farm_manager`
+- **THEN** la tarjeta muestra "Encargado de finca" y la organización se abre como cualquier otra
 
 #### Scenario: Una sola organización
 - **WHEN** la lista trae una sola organización

@@ -1,6 +1,6 @@
 /**
- * Etiquetas en español de los valores del contrato (literales del DDL).
- * Cada tabla se tipa con `Record<Unión, …>`: si el contrato añade o quita un valor,
+ * Etiquetas en español de los valores del dominio (domain/contract.ts).
+ * Cada tabla se tipa con `Record<Unión, …>`: si el vocabulario añade o quita un valor,
  * la compilación falla hasta actualizar la etiqueta.
  */
 import type { StatusTone } from '../design-system/components/StatusTag.tsx'
@@ -10,6 +10,7 @@ import type {
   CycleStatus,
   FieldActivityStatus,
   FieldActivityType,
+  HarvestDisposition,
   HarvestStatus,
   HarvestType,
   InventoryItemType,
@@ -62,6 +63,8 @@ export const KNOWN_UNIT_TYPE_LABELS: Readonly<Record<string, string>> = {
   vivero: 'Vivero',
   invernadero: 'Invernadero',
   bloque: 'Bloque',
+  hidroponia: 'Hidroponía',
+  centro_costos: 'Centro de costos',
 }
 
 export function unitTypeLabel(unitType: string): string {
@@ -97,9 +100,17 @@ export const HARVEST_TYPE_LABELS: Record<HarvestType, string> = {
 
 export const HARVEST_STATUS_LABELS: Record<HarvestStatus, string> = {
   borrador: 'Borrador',
-  pendiente_aprobacion: 'Pendiente de aprobación',
   confirmado: 'Confirmada',
   anulado: 'Anulada',
+}
+
+export const HARVEST_DISPOSITION_LABELS: Record<HarvestDisposition, string> = {
+  descartado: 'Descartado',
+  compost: 'Compost',
+  alimento_animal: 'Alimento animal',
+  reprocesado: 'Reprocesado',
+  autoconsumo: 'Autoconsumo',
+  otro: 'Otro',
 }
 
 export const ITEM_TYPE_LABELS: Record<InventoryItemType, string> = {
@@ -118,36 +129,15 @@ export const MOVEMENT_TYPE_LABELS: Record<InventoryMovementType, string> = {
   ajuste_salida: 'Ajuste de salida',
   transferencia_entrada: 'Transferencia recibida',
   transferencia_salida: 'Transferencia enviada',
-  devolucion_entrada: 'Devolución recibida',
-  devolucion_salida: 'Devolución enviada',
   reversion: 'Reversión',
-}
-
-/** Sentido del movimiento sobre el saldo (restricción ck_movimientos_inventario_delta_signo). */
-export const MOVEMENT_DIRECTION: Record<InventoryMovementType, 'in' | 'out' | 'either'> = {
-  entrada: 'in',
-  entrada_cosecha: 'in',
-  ajuste_entrada: 'in',
-  transferencia_entrada: 'in',
-  devolucion_entrada: 'in',
-  consumo: 'out',
-  despacho_venta: 'out',
-  merma: 'out',
-  ajuste_salida: 'out',
-  transferencia_salida: 'out',
-  devolucion_salida: 'out',
-  reversion: 'either',
 }
 
 export const SOURCE_TYPE_LABELS: Record<InventorySourceType, string> = {
   lote_cosecha: 'Lote de cosecha',
   labor_campo: 'Labor de campo',
   detalle_venta: 'Venta',
-  recepcion_compra: 'Recepción de compra',
-  conteo_inventario: 'Conteo de inventario',
-  transferencia: 'Transferencia',
-  devolucion: 'Devolución',
-  ajuste_manual: 'Ajuste manual',
+  saldo_inicial: 'Saldo inicial',
+  movimiento_manual: 'Movimiento manual',
   reversion: 'Reversión',
 }
 
@@ -175,4 +165,5 @@ export const UNIT_CODE_LABELS: Record<UnitCode, string> = Object.fromEntries(
 export const ROLE_LABELS: Record<MembershipRole, string> = {
   admin: 'Administrador',
   member: 'Miembro',
+  farm_manager: 'Encargado de finca',
 }

@@ -1,11 +1,11 @@
 /**
  * Escenarios forzados (D9): `?escenario=<valor>` en la URL de la página o
- * `localStorage["everfield.escenario"]`. Solo afectan a rutas simuladas con ámbito
- * de organización: las agrícolas siempre y las de membresías en el modo `all`.
+ * `localStorage["everfield.escenario"]`. Afectan a todas las rutas con ámbito de
+ * organización (agrícolas y membresías), tanto en la simulación completa como delante
+ * de la API real (modo `scenarios`). Sin escenario, la solicitud sigue su camino.
  */
 import { delay, http, HttpResponse } from 'msw'
 import { API, json, problem } from './http.ts'
-import type { MockMode } from './types.ts'
 
 export const SCENARIOS = ['403', '404', '412', '500', 'sin-conexion', 'vacio', 'lento'] as const
 export type Scenario = (typeof SCENARIOS)[number]
@@ -43,25 +43,30 @@ export function setStoredScenario(scenario: Scenario | null): void {
   else globalThis.localStorage.removeItem(SCENARIO_STORAGE_KEY)
 }
 
-const LIST_PATH = /\/(farms|production-units|crops|cycles|field-activities|harvests|items|movements|buyers|sales|memberships|units-of-measure)$/
+const LIST_PATH = /\/(farms|production-units|activity-inputs|crops|cycles|events|activities|harvests|items|balances|locations|movements|buyers|sales|memberships)$/
 
-const EMPTY_DASHBOARD = {
-  periodStart: null,
-  periodEnd: new Date().toISOString().slice(0, 10),
-  activeCycle: null,
-  indicators: [],
-}
+const emptyDashboard = (organizationId: string) => ({
+  schemaVersion: '1.0',
+  reportType: 'dashboard',
+  organizationId,
+  generatedAt: new Date().toISOString(),
+  timeZone: 'America/Santo_Domingo',
+  filters: { from: null, to: new Date().toISOString().slice(0, 10), farmId: null, unitId: null, cycleId: null, itemId: null, buyerId: null, currency: null },
+  rows: [],
+  totals: [],
+  warnings: [],
+  setup: { status: 'completado', missingSteps: [], canRegisterActivities: true },
+})
 
 /**
  * Handler que va antes que los demás: aplica el escenario o devuelve `undefined`
  * para que la solicitud siga al handler normal.
  */
-export function scenarioHandler(mode: MockMode) {
-  return http.all(`${API}/organizations/:organizationId/*`, async ({ request }) => {
+export function scenarioHandler() {
+  return http.all(`${API}/organizations/:organizationId/*`, async ({ request, params }) => {
     const scenario = currentScenario()
     if (!scenario) return undefined
     const path = new URL(request.url).pathname
-    if (mode === 'farm' && path.includes('/memberships')) return undefined
     const isRead = request.method === 'GET'
 
     switch (scenario) {
@@ -74,11 +79,11 @@ export function scenarioHandler(mode: MockMode) {
       case 'sin-conexion':
         return HttpResponse.error()
       case '412':
-        return isRead ? undefined : problem(412, { detail: 'Escenario forzado: el recurso cambió.', available: '0.0000' })
+        return isRead ? undefined : problem(412, { detail: 'Escenario forzado: el recurso cambió.' })
       case 'vacio':
         if (!isRead) return undefined
         if (LIST_PATH.test(path)) return json([])
-        if (path.endsWith('/dashboard')) return json(EMPTY_DASHBOARD)
+        if (path.endsWith('/dashboard')) return json(emptyDashboard(String(params.organizationId)))
         return undefined
       case 'lento':
         await delay(SLOW_DELAY_MS)

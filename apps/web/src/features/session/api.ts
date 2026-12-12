@@ -1,6 +1,6 @@
 /** Adaptador de identidad y organizaciones (API real de Backend o simulación completa). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { csrfHeader, identityClient, unwrap } from '../../api/client.ts'
+import { csrfHeader, fetchCsrfToken, identityClient, unwrap } from '../../api/client.ts'
 import { isApiError } from '../../api/errors.ts'
 import type { components } from '../../api/generated/identity.ts'
 import { clearSessionData, queryKeys } from '../../api/queryClient.ts'
@@ -50,8 +50,9 @@ export interface Credentials {
 }
 
 /**
- * Inicio de sesión: csrf → login. Un 409 (sesión ya activa) cuenta como éxito y se vuelve
- * a consultar la sesión (D6). Devuelve la sesión vigente.
+ * Inicio de sesión: csrf → login → csrf. Un 409 (sesión ya activa) cuenta como éxito y se
+ * vuelve a consultar la sesión (D6). El token CSRF se renueva tras el login porque el de la
+ * sesión anónima deja de valer (identity-organizations.v1.yaml, paso 4). Devuelve la sesión.
  */
 export function useLogin() {
   const queryClient = useQueryClient()
@@ -62,6 +63,7 @@ export function useLogin() {
       } catch (error) {
         if (!(isApiError(error) && error.status === 409)) throw error
       }
+      await fetchCsrfToken()
       queryClient.removeQueries({ queryKey: queryKeys.session })
       const session = await queryClient.fetchQuery({
         queryKey: queryKeys.session,

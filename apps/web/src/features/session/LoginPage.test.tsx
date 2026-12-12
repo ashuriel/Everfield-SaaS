@@ -18,6 +18,19 @@ async function fill(user: ReturnType<typeof userEvent.setup>, username: string, 
 }
 
 describe('inicio de sesión', () => {
+  it('renueva el token CSRF después del login (contrato de identidad, paso 4)', async () => {
+    const user = userEvent.setup()
+    const calls: string[] = []
+    server.events.on('request:start', ({ request }) => {
+      const path = new URL(request.url).pathname
+      if (path === '/api/v1/identity/csrf' || path === '/api/v1/identity/login') calls.push(path.replace('/api/v1/identity/', ''))
+    })
+    renderApp('/iniciar-sesion')
+    await fill(user, 'productor.demo', 'clave-de-simulacion')
+    await screen.findByRole('heading', { name: /organización/i })
+    expect(calls.slice(0, 3)).toEqual(['csrf', 'login', 'csrf'])
+  })
+
   it('con campos vacíos marca el campo y no envía nada', async () => {
     const user = userEvent.setup()
     let calls = 0

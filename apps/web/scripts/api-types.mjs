@@ -6,7 +6,7 @@
  *
  * Fuentes:
  *   - ../../docs/openapi/identity-organizations.v1.yaml (contrato de Backend, solo lectura)
- *   - contracts/farm-operations.draft.yaml (borrador del frontend)
+ *   - ../../docs/openapi/agriculture.v1.json (contrato de Backend, solo lectura)
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
@@ -19,7 +19,7 @@ const outDir = resolve(webRoot, 'src/api/generated')
 
 const SOURCES = [
   { input: resolve(webRoot, '../../docs/openapi/identity-organizations.v1.yaml'), output: 'identity.ts' },
-  { input: resolve(webRoot, 'contracts/farm-operations.draft.yaml'), output: 'farm-operations.ts' },
+  { input: resolve(webRoot, '../../docs/openapi/agriculture.v1.json'), output: 'agriculture.ts' },
 ]
 
 const checkOnly = process.argv.includes('--check')

@@ -17,10 +17,10 @@ import { Icon } from '../../design-system/icons/Icon.tsx'
 import type { SaleView } from '../../domain/models.ts'
 import { DECIMAL_HINT, multiplyInputs, parseScaled, toContractDecimal } from '../../lib/decimalInput.ts'
 import { removeDraft } from '../../lib/drafts.ts'
-import { formatMoney, formatQuantity, todayIsoDate, toNumber } from '../../lib/format.ts'
+import { businessInstant, formatMoney, formatQuantity, todayIsoDate } from '../../lib/format.ts'
 import { initialValues, useDraftAutosave } from '../../lib/useDraft.ts'
-import { useInventoryItem, useInventoryItems } from '../inventory/api.ts'
-import { useBuyers, useCreateSale } from './api.ts'
+import { availableFrom, useInventoryItem, useInventoryItems, type TwoStepKeys } from '../inventory/api.ts'
+import { allocateToBalances, useBuyers, useCreateSale } from './api.ts'
 import { INTERNAL_RECEIPT } from './receipt.ts'
 import styles from './SalesPage.module.css'
 
@@ -31,6 +31,8 @@ interface SaleFormValues {
   soldOn: string
   buyerId: string
 }
+
+const newKeys = (): TwoStepKeys => ({ create: newIdempotencyKey(), confirm: newIdempotencyKey() })
 
 const defaults = (): SaleFormValues => ({ itemId: '', quantity: '', unitPrice: '', soldOn: todayIsoDate(), buyerId: '' })
 
@@ -67,11 +69,12 @@ function SaleDone({ sale, onAnother }: { sale: SaleView; onAnother: () => void }
 
 /** Nueva venta (M18, M19, D09): disponible y total antes de confirmar, If-Match y 412. */
 export function NewSalePage() {
-  const { organization, draftScope } = useActiveOrganization()
+  const { organization, draftScope, userId } = useActiveOrganization()
   const items = useInventoryItems(organization.id)
   const buyers = useBuyers(organization.id)
   const create = useCreateSale(organization.id)
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey)
+  // Claves del borrador y de su confirmación: se reutilizan al reintentar tras un fallo de red.
+  const [keys, setKeys] = useState(newKeys)
   const [done, setDone] = useState<SaleView | null>(null)
   const [failure, setFailure] = useState<unknown>(null)
   const [conflict, setConflict] = useState<{ available: number | null } | null>(null)
@@ -107,7 +110,7 @@ export function NewSalePage() {
     reset({ ...defaults(), itemId: getValues('itemId'), buyerId: getValues('buyerId') })
     setFailure(null)
     setConflict(null)
-    setIdempotencyKey(newIdempotencyKey())
+    setKeys(newKeys())
   }
 
   if (done) {
@@ -132,6 +135,23 @@ export function NewSalePage() {
       </>
     )
   }
+  if (buyers.data.length === 0) {
+    return (
+      <>
+        {header}
+        <PageState
+          kind="empty"
+          title="No hay compradores"
+          description="Para registrar una venta hace falta al menos un comprador activo."
+          action={
+            <Link to={orgPath(organization.id, 'configurar')} className="app-button-link" data-variant="primary">
+              Completar la configuración
+            </Link>
+          }
+        />
+      </>
+    )
+  }
 
   const item = selected.data?.item
   const available = item?.onHand.value ?? null
@@ -141,33 +161,43 @@ export function NewSalePage() {
 
   const submit = handleSubmit(async (values) => {
     if (sending.current || !selected.data) return
+    // La venta descuenta de saldos concretos (finca, ubicación y lote): se reparte entre ellos.
+    const lines = allocateToBalances(selected.data.balances, (parseScaled(values.quantity) ?? 0) / 10_000)
+    if (!lines) {
+      setError('quantity', { message: `Solo hay ${formatQuantity(available, unit ?? '') ?? 'existencias insuficientes'} disponibles.` }, { shouldFocus: true })
+      return
+    }
     sending.current = true
     setFailure(null)
     setConflict(null)
     try {
       const sale = await create.mutateAsync({
-        idempotencyKey,
-        etag: selected.data.etag,
+        keys,
         input: {
-          itemId: values.itemId,
           buyerId: values.buyerId,
-          soldOn: values.soldOn,
-          quantity: toContractDecimal(values.quantity),
-          unitPrice: toContractDecimal(values.unitPrice),
+          date: businessInstant(values.soldOn),
+          responsibleUserId: userId,
+          lines: lines.map((line) => ({
+            balanceId: line.balanceId,
+            quantity: toContractDecimal(String(line.quantity)),
+            unitPrice: toContractDecimal(values.unitPrice),
+          })),
         },
       })
       removeDraft(draftScope, 'venta')
-      setIdempotencyKey(newIdempotencyKey())
+      setKeys(newKeys())
       setDone(sale)
     } catch (error) {
+      // Un 4xx obliga a cambiar los datos: el siguiente envío es otra solicitud con claves nuevas.
+      if (isApiError(error) && error.status < 500) setKeys(newKeys())
       if (isApiError(error) && error.status === 412) {
-        setConflict({ available: toNumber(error.problem?.available as string | undefined) })
+        setConflict({ available: availableFrom(error.problem) })
       } else if (isApiError(error) && error.status === 409 && error.problem?.available !== undefined) {
-        const now = toNumber(error.problem.available as string)
+        const now = availableFrom(error.problem)
         setError('quantity', { message: `Solo hay ${formatQuantity(now, unit ?? '') ?? 'existencias insuficientes'} disponibles.` }, { shouldFocus: true })
         void selected.refetch()
       } else if (isApiError(error) && error.status === 400 && Object.keys(error.fieldErrors).length) {
-        const map: Record<string, keyof SaleFormValues> = { buyerId: 'buyerId', soldOn: 'soldOn', 'lines[0].quantity': 'quantity', 'lines[0].unitPrice': 'unitPrice', 'lines[0].itemId': 'itemId' }
+        const map: Record<string, keyof SaleFormValues> = { buyerId: 'buyerId', 'lines[0]': 'quantity', discount: 'unitPrice' }
         let mapped = 0
         for (const [key, messages] of Object.entries(error.fieldErrors)) {
           const field = map[key]

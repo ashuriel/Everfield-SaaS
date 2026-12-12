@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import type { paths as FarmPaths } from './generated/farm-operations.ts'
+import type { paths as AgriculturePaths } from './generated/agriculture.ts'
 import type { paths as IdentityPaths } from './generated/identity.ts'
 import { ApiError, OfflineError, toApiError } from './errors.ts'
 
@@ -59,16 +59,16 @@ export async function apiFetch(input: Request): Promise<Response> {
   return response
 }
 
-function create<Paths extends object>() {
+function create<Paths extends object>(base = baseUrl()) {
   return createClient<Paths>({
-    baseUrl: baseUrl(),
+    baseUrl: base,
     credentials: 'same-origin',
     fetch: apiFetch,
   })
 }
 
 let identity: ReturnType<typeof create<IdentityPaths>> | null = null
-let farm: ReturnType<typeof create<FarmPaths>> | null = null
+let agriculture: ReturnType<typeof create<AgriculturePaths>> | null = null
 
 /** Cliente tipado de identidad, organizaciones y membresías (contrato de Backend). */
 export function identityClient() {
@@ -76,10 +76,13 @@ export function identityClient() {
   return identity
 }
 
-/** Cliente tipado de operaciones agrícolas (contrato borrador del frontend). */
-export function farmClient() {
-  farm ??= create<FarmPaths>()
-  return farm
+/**
+ * Cliente tipado de estructura y operaciones agrícolas (docs/openapi/agriculture.v1.json).
+ * Las rutas de ese contrato ya incluyen /api/v1, así que la base es solo el origen.
+ */
+export function agricultureClient() {
+  agriculture ??= create<AgriculturePaths>(globalThis.location.origin)
+  return agriculture
 }
 
 /**
@@ -90,9 +93,22 @@ export function csrfHeader(): { 'X-CSRF-Token': string } {
   return { 'X-CSRF-Token': '' }
 }
 
-/** Cabeceras de una escritura de operaciones agrícolas. */
-export function farmWriteHeaders(idempotencyKey: string): { 'X-CSRF-Token': string; 'Idempotency-Key': string } {
+/** Cabeceras de una escritura idempotente (cosechas, ventas, inventario). */
+export function idempotentHeaders(idempotencyKey: string): { 'X-CSRF-Token': string; 'Idempotency-Key': string } {
   return { ...csrfHeader(), 'Idempotency-Key': idempotencyKey }
+}
+
+/** Cabeceras de una escritura idempotente sobre un recurso con versión (ETag con comillas). */
+export function versionedHeaders(
+  idempotencyKey: string,
+  etag: string,
+): { 'X-CSRF-Token': string; 'Idempotency-Key': string; 'If-Match': string } {
+  return { ...idempotentHeaders(idempotencyKey), 'If-Match': etag }
+}
+
+/** ETag de una respuesta; si falta, el de la versión del cuerpo ("<version>"). */
+export function etagOf(response: Response, version: number | string): string {
+  return response.headers.get('ETag') ?? `"${version}"`
 }
 
 /** Clave nueva por intento de registro; se reutiliza en sus reintentos. */

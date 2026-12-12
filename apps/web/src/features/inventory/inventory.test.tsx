@@ -2,19 +2,34 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp.tsx'
 import { setupMockApi, signIn } from '../../test/mockApi.ts'
-import { toMovementView } from './api.ts'
+import { availableFrom, toMovementView } from './api.ts'
 
 setupMockApi('all')
 
+const measurements = [{ id: 'um-qq', code: 'quintal_do' as const, name: 'Quintal dominicano', dimension: 'masa' }]
+
 describe('Inventario', () => {
-  it('el adaptador rotula el tipo de movimiento y su sentido', () => {
-    const view = toMovementView({
-      id: 'm', itemId: 'i', movementType: 'despacho_venta', quantity: '2.0000', unit: 'quintal_do', balanceAfter: '10.0000',
-      sourceType: 'detalle_venta', sourceId: 's', occurredAt: '2026-12-10T12:00:00Z', actorUserId: 'user-1', actorName: null, reason: null,
-    })
+  it('el adaptador deduce el sentido del delta con signo y enlaza la venta por su detalle', () => {
+    const view = toMovementView(
+      { measurements },
+      {
+        id: 'm', balanceId: 'bal-1', type: 'despacho_venta', delta: '-2', unitId: 'um-qq', before: '12', after: '10',
+        actorId: 'user-1', at: '2026-12-10T12:00:00Z', reason: 'Venta confirmada', originId: 'detail-1',
+      },
+      { harvestByLot: new Map(), saleByDetail: new Map([['detail-1', 'sale-1']]), farmIds: new Set() },
+    )
     expect(view.movementTypeLabel).toBe('Salida por venta')
     expect(view.direction).toBe('out')
+    expect(view.quantity).toEqual({ value: 2, unit: 'quintal_do' })
     expect(view.balanceAfter).toBe(10)
+    expect(view.sourceId).toBe('sale-1')
+  })
+
+  it('lee el disponible del 409 como Quantity, número o cadena', () => {
+    expect(availableFrom({ available: { value: '3.5', unitId: 'um-qq' } })).toBe(3.5)
+    expect(availableFrom({ available: 2 })).toBe(2)
+    expect(availableFrom({ available: '1.2500' })).toBe(1.25)
+    expect(availableFrom({})).toBeNull()
   })
 
   it('lista productos e insumos con su disponible', async () => {

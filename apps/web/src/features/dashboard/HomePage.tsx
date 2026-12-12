@@ -54,15 +54,15 @@ export function HomePage() {
   if (dashboard.isError) return <ErrorState error={dashboard.error} onRetry={() => dashboard.refetch()} retrying={dashboard.isFetching} />
 
   const { activeCycle, indicators } = dashboard.data
-  if (!activeCycle && Object.keys(indicators).length === 0) {
+  if (!activeCycle) {
     return (
       <PageState
         kind="empty"
         title="Todavía no hay un ciclo en curso"
-        description="Cuando la organización tenga un ciclo activo, aquí verás su producción, existencias, costos e ingresos."
+        description="Cuando la organización tenga un ciclo activo, aquí verás su producción, existencias, costos e ingresos. Una organización nueva empieza vacía: crea la finca, la unidad productiva, el cultivo y el ciclo."
         action={
-          <Link to={orgPath(organization.id, 'finca')} className="app-button-link">
-            Ver finca y ciclos
+          <Link to={orgPath(organization.id, 'configurar')} className="app-button-link" data-variant="primary">
+            Completar la configuración
           </Link>
         }
       />

@@ -1,12 +1,15 @@
 import { http, HttpResponse } from 'msw'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { farmClient, farmWriteHeaders, newIdempotencyKey, unwrap } from '../api/client.ts'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agricultureClient, idempotentHeaders, newIdempotencyKey, unwrap } from '../api/client.ts'
 import { ApiError, OfflineError } from '../api/errors.ts'
+import { createHandlers } from './handlers.ts'
 import { createMockServer, resetMockData } from './node.ts'
+import { signIn } from '../test/mockApi.ts'
 import { SCENARIO_STORAGE_KEY, currentScenario } from './scenarios.ts'
 
-const server = createMockServer('farm')
+const server = createMockServer('all')
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => signIn('productor.demo'))
 afterEach(() => {
   server.resetHandlers()
   resetMockData()
@@ -15,12 +18,19 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const org1 = { organizationId: 'org-1' }
-const listFarms = () => farmClient().GET('/organizations/{organizationId}/farms', { params: { path: org1 } })
+const listFarms = () => agricultureClient().GET('/api/v1/organizations/{organizationId}/farms', { params: { path: org1 } })
 
 function force(scenario: string, via: 'url' | 'storage' = 'url') {
   if (via === 'url') window.history.replaceState(null, '', `/?escenario=${scenario}`)
   else localStorage.setItem(SCENARIO_STORAGE_KEY, scenario)
 }
+
+describe('modos de simulación', () => {
+  it('scenarios deja solo el handler de escenarios: lo demás va a la API real', () => {
+    expect(createHandlers('scenarios')).toHaveLength(1)
+    expect(createHandlers('all').length).toBeGreaterThan(1)
+  })
+})
 
 describe('escenarios forzados', () => {
   it('?escenario=403 produce un 403', async () => {
@@ -52,19 +62,19 @@ describe('escenarios forzados', () => {
     force('412')
     server.use(http.get('/api/v1/identity/csrf', () => HttpResponse.json({ token: 't' })))
     expect(unwrap(await listFarms())).toHaveLength(1)
-    const error = (await farmClient()
-      .POST('/organizations/{organizationId}/sales', {
-        params: { path: org1, header: farmWriteHeaders(newIdempotencyKey()) },
-        body: { buyerId: 'buyer-mercado-jarabacoa', soldOn: '2026-12-12', lines: [{ itemId: 'item-platano', quantity: '1', unitPrice: '1' }] },
+    const error = (await agricultureClient()
+      .POST('/api/v1/organizations/{organizationId}/sales', {
+        params: { path: org1, header: idempotentHeaders(newIdempotencyKey()) },
+        body: { buyerId: 'buyer-mercado', date: '2026-12-12T12:00:00-04:00', currency: 'DOP', responsibleUserId: 'user-1', lines: [{ balanceId: 'bal-platano-1', quantity: '1', unitPrice: '1' }] },
       })
       .catch((caught: unknown) => caught)) as ApiError
     expect(error.status).toBe(412)
   })
 
-  it('vacio devuelve un panel sin ciclo ni indicadores', async () => {
+  it('vacio devuelve un panel sin indicadores', async () => {
     force('vacio')
-    const panel = unwrap(await farmClient().GET('/organizations/{organizationId}/dashboard', { params: { path: org1 } }))
-    expect(panel).toMatchObject({ activeCycle: null, indicators: [] })
+    const panel = unwrap(await agricultureClient().GET('/api/v1/organizations/{organizationId}/dashboard', { params: { path: org1 } }))
+    expect(panel).toMatchObject({ reportType: 'dashboard', totals: [] })
   })
 
   it('lento retrasa la respuesta y después responde normal', async () => {

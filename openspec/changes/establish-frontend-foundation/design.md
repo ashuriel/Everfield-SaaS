@@ -8,10 +8,11 @@ Estado actual:
 
 - No hay frontend en el repositorio. La raíz contiene la solución .NET (`Everfield.slnx`, `src/Everfield.Api`, `tests`), `docs` y `openspec`. Node 26 y npm 11 están disponibles; pnpm no.
 - La API publica identidad, organizaciones y membresías ([contrato](../../../docs/openapi/identity-organizations.v1.yaml)). En el perfil `integration` escucha en `https://localhost:7230` con datos en memoria y las cuentas `productor.demo` (admin en `org-1`, member en `org-2`), `sin-organizaciones.demo` (`user-2`) y `administrador.demo` (admin en `org-2`) ([README](../../../README.md)). Ese modo en memoria admite la gestión de membresías.
-- Las membresías exigen rol `admin` en la organización. `Membership` expone `id`, `userId`, `role` (`admin` | `member`) y `active`, sin nombre visible. Alta: `POST` con `userId` y `role` (400, 403, 404, 409). Cambio de rol: `PUT .../role` (409 por cambio concurrente). Desactivación: `DELETE` (204, 409).
+- Las membresías exigen rol `admin` en la organización. `Membership` expone `id`, `userId`, `role` (`admin` | `member` | `farm_manager`; `farm_manager` solo lo admite la API en memoria) y `active`, sin nombre visible. Alta: `POST` con `userId` y `role` (400, 403, 404, 409). Cambio de rol: `PUT .../role` (409 por cambio concurrente). Desactivación: `DELETE` (204, 409).
 - Las cookies son `__Host-Everfield.Session` y `__Host-Everfield.Csrf`, con `Secure` y `SameSite=Lax`. El prefijo `__Host-` exige `Secure`, sin `Domain` y con `Path=/`.
 - La sesión solo devuelve `userId`. No hay nombre visible ni permiso de crear organizaciones. Lo que falta de Backend se registra en [backend-needs.md](backend-needs.md).
-- El dominio agrícola no tiene API. `implement-functional-alpha` (KAN-26) lo implementará: Xintao y el DBA la migración (tarea 2.1) y el líder de backend las APIs (tarea 2.2). La tarea 1.3 está cerrada: el [contrato del primer bloque](../implement-functional-alpha/first-block-contract.md), confirmado por el PO el 12 de diciembre, fija el ámbito `/api/v1/organizations/{organizationId}/...`, identificadores opacos, Problem Details, una operación explícita de transición con destino y motivo, `en_cosecha` para «Cosecha» y `cerrado` para «Completado» (con `cosechado` como estado previo al cierre), permisos evaluados por finca a través de las unidades y registro de labores habilitado solo con la configuración inicial completa (FR-007). Las rutas y los DTO se documentarán en OpenAPI dentro de la tarea 2.2.
+- Desde el 12 de diciembre, Backend publica la API agrícola en [`agriculture.v1.json`](../../../docs/openapi/agriculture.v1.json) (OpenAPI 3.1, perfil `integration`, datos en memoria por organización). La organización empieza vacía: solo trae las unidades de medida y tres insumos de prueba que se cargan con cada finca. `GET setup` indica qué falta (`farm`, `productionUnit`, `crop`). Solo `admin` y `farm_manager` usan las rutas agrícolas; `member` recibe 403. Ver D13 y D14.
+- Antes de esa publicación, el dominio agrícola no tenía API. `implement-functional-alpha` (KAN-26) la implementa: Xintao y el DBA la migración (tarea 2.1) y el líder de backend las APIs (tarea 2.2). La tarea 1.3 está cerrada: el [contrato del primer bloque](../implement-functional-alpha/first-block-contract.md), confirmado por el PO el 12 de diciembre, fija el ámbito `/api/v1/organizations/{organizationId}/...`, identificadores opacos, Problem Details, una operación explícita de transición con destino y motivo, `en_cosecha` para «Cosecha» y `cerrado` para «Completado» (con `cosechado` como estado previo al cierre), permisos evaluados por finca a través de las unidades y registro de labores habilitado solo con la configuración inicial completa (FR-007). Las rutas y los DTO se documentarán en OpenAPI dentro de la tarea 2.2.
 - El DDL de referencia ([dominio 2](../../../docs/db/sql/02_dominio2_fincas_ciclos_operaciones.sql), [dominio 3](../../../docs/db/sql/03_dominio3_cosecha_inventario_ventas.sql), [catálogos](../../../docs/db/sql/05_catalogos_semilla.sql)) define los valores que adopta este cambio (ver D8).
 
 Decisiones tomadas con el usuario:
@@ -24,6 +25,7 @@ Decisiones tomadas con el usuario:
 6. Miembros usa la API real de membresías. Fincas, unidades, cultivos y ciclos usan MSW con las rutas del ámbito de organización y los nombres del DDL, para poder cambiar a la API real sin tocar las pantallas (12 de diciembre).
 7. Este cambio solo crea o modifica archivos en `apps/web/` y en esta carpeta de OpenSpec. El contrato borrador vive en `apps/web/contracts/` y es un insumo para la tarea 2.2 del líder. Los pendientes de Backend van en [backend-needs.md](backend-needs.md) (12 de diciembre).
 8. En Miembros, mostrar el ID de usuario y añadir por ID son limitaciones aceptadas del Alpha. Se aceptan los datos de ejemplo (plátano en `quintal_do`, aguacate en `unidad`) y el orden de recorte de Risks (12 de diciembre).
+9. Con la API agrícola publicada, los adaptadores usan la API real y se retira el contrato borrador. MSW queda solo para pruebas y escenarios forzados (403, 412, sin conexión). Como la organización empieza vacía, una pantalla de configuración inicial usa `GET setup` y crea lo mínimo del recorrido: finca, unidad productiva, cultivo y ciclo. El token CSRF se renueva después del login y se acepta el rol `farm_manager` (12 de diciembre). Esto sustituye la decisión 1 (datos sembrados de solo lectura) y la parte agrícola de la 6.
 
 ### Fuente de diseño
 
@@ -35,14 +37,14 @@ Archivo de Figma `jCmHY5sdyuOpdYUwGbAsHl`, páginas "Prototipo · Móvil (B · V
 
 - Base reutilizable para las pantallas que faltan del Alpha: tokens, componentes, cliente de API, sesión, estructura de navegación y estados.
 - Un recorrido demostrable y probado de extremo a extremo el 14 de diciembre, más la gestión de miembros sobre la API real.
-- Un contrato borrador alineado con el DDL y con el contrato del primer bloque, como insumo para la tarea 2.2 de `implement-functional-alpha`. Cuando llegue la API real, el frontend solo debe tocar la ruta del YAML en `api:types`, los tipos generados y los adaptadores.
+- Consumir la API agrícola publicada (`agriculture.v1.json`) cambiando solo los tipos generados y los adaptadores, sin cambiar lo que muestran las pantallas.
+- Que una organización vacía pueda completar desde la aplicación lo mínimo para el recorrido.
 
 **Non-Goals:**
 
 - Despliegue en Vercel, PWA, service worker y modo sin conexión con cola de sincronización.
-- Alta guiada, crear o editar fincas, unidades, cultivos y ciclos, cambio de estado del ciclo, costos, reportes, importación, crear organización e invitaciones por correo.
-- Decidir los DTO definitivos del backend: el borrador es una propuesta, no un acuerdo.
-- Permisos finos por sección. Solo existen `admin` y `member`, y en este corte solo Miembros depende del rol.
+- Alta guiada completa, editar fincas, unidades, cultivos y ciclos, cambios de estado del ciclo distintos de activarlo al crearlo, costos, reportes, importación, crear organización e invitaciones por correo. La configuración inicial (D14) solo crea lo mínimo del recorrido.
+- Permisos finos por sección en el cliente. La interfaz solo oculta Miembros y los pasos de configuración de administración; lo demás lo decide el 403 de la API.
 - Integración continua. No existe un workflow en el repositorio; los comandos quedan listos para añadirlo.
 
 ## Decisions
@@ -63,7 +65,8 @@ apps/web/
       organizations/selector, contexto de organización
       members/      miembros (API real de membresías)
       dashboard/    inicio
-      farm/         fincas, unidades productivas, cultivos y ciclos (solo lectura)
+      farm/         fincas, unidades productivas, cultivos y ciclos
+      setup/        configuración inicial (GET setup y altas mínimas)
       activities/   labor
       harvests/     cosecha
       inventory/    existencias y movimientos
@@ -71,7 +74,6 @@ apps/web/
       */api.ts      consultas y adaptadores DTO → modelo de vista de cada dominio
     lib/            formato (números, monedas, fechas, unidades), borradores
     mocks/          handlers MSW, datos sembrados y escenarios
-  contracts/        farm-operations.draft.yaml (borrador propio, insumo para Backend)
   e2e/              Playwright
 ```
 
@@ -117,12 +119,12 @@ Figure recibe `value: number | null` con `missingReason` y la formatea con `lib/
 
 ### D4. Cliente de API: `openapi-typescript` + `openapi-fetch`
 
-`npm run api:types` genera `src/api/generated/identity.ts` desde `docs/openapi/identity-organizations.v1.yaml` (solo lectura, propiedad de Backend) y `src/api/generated/farm-operations.ts` desde `apps/web/contracts/farm-operations.draft.yaml`. Los archivos generados se versionan, y `npm run api:check` regenera en un directorio temporal y falla si hay diferencias. Las llamadas usan `openapi-fetch` con `baseUrl: "/api/v1"`. Alternativas descartadas: `fetch` con tipos a mano, que la regla del proyecto prohíbe, y generadores de clientes completos (orval, openapi-generator).
+`npm run api:types` genera `src/api/generated/identity.ts` desde `docs/openapi/identity-organizations.v1.yaml` y `src/api/generated/agriculture.ts` desde `docs/openapi/agriculture.v1.json` (ambos de solo lectura, propiedad de Backend). Los archivos generados se versionan, y `npm run api:check` regenera en un directorio temporal y falla si hay diferencias. Las llamadas de identidad usan `openapi-fetch` con `baseUrl: "/api/v1"`; las agrícolas usan el mismo origen sin prefijo, porque `agriculture.v1.json` declara las rutas completas (`/api/v1/organizations/{organizationId}/...`). Alternativas descartadas: `fetch` con tipos a mano, que la regla del proyecto prohíbe, y generadores de clientes completos (orval, openapi-generator).
 
 Una capa intermedia del cliente:
 
-- Para métodos distintos de GET, pide `GET /identity/csrf` justo antes de la escritura y añade `X-CSRF-Token`. Aplica también a las escrituras de membresías.
-- Para escrituras de operaciones agrícolas, añade `Idempotency-Key`. La genera el formulario al abrirse y después de cada éxito, y se reutiliza en los reintentos.
+- Para métodos distintos de GET, pide `GET /identity/csrf` justo antes de la escritura y añade `X-CSRF-Token`. Aplica también a las escrituras de membresías. Tras un login correcto se pide además un token nuevo (paso 4 del contrato de identidad), porque el de la sesión anónima deja de valer.
+- Para escrituras agrícolas que lo declaran, añade `Idempotency-Key`, y en las confirmaciones `If-Match` con la versión entre comillas (D13). El formulario genera las claves al abrirse y después de cada éxito, y las reutiliza en los reintentos.
 - Convierte toda respuesta que no sea 2xx en un `ApiError` con `status`, `problem` y `traceId`, y todo `TypeError` de red en un error `offline`.
 - Usa `credentials: "same-origin"` y nunca toca `document.cookie`.
 
@@ -150,8 +152,9 @@ React Router en modo datos (`createBrowserRouter`), con rutas en español:
 | `/o/:organizationId/ventas` y `/ventas/nueva` | M17, M18, M19, D08, D09 |
 | `/o/:organizationId/cuenta` | Cuenta y organización M21, D19 |
 | `/o/:organizationId/miembros` | M22, M22b, D17, D17b |
+| `/o/:organizationId/configurar` | Configuración inicial (D14; sin pantalla propia en el Figma, usa Card, Field y StatusTag) |
 
-Una guarda de sesión (`GET /identity/session`) protege todo excepto `/iniciar-sesion`. Ante un 401 redirige con `?volver=<ruta>`, y el destino solo se acepta si es una ruta interna que empieza por `/o/` u `/organizaciones`. Una guarda de organización (`GET /organizations/{id}`) protege `/o/:organizationId/*` y deja en contexto el rol propio (`admin` | `member`). La entrada "Miembros" del menú de cuenta y de M21 solo aparece con `admin`. La ruta se protege igualmente con el 403 de la API, sin comprobación propia de permisos en el cliente.
+Una guarda de sesión (`GET /identity/session`) protege todo excepto `/iniciar-sesion`. Ante un 401 redirige con `?volver=<ruta>`, y el destino solo se acepta si es una ruta interna que empieza por `/o/` u `/organizaciones`. Una guarda de organización (`GET /organizations/{id}`) protege `/o/:organizationId/*` y deja en contexto el rol propio (`admin` | `member` | `farm_manager`). La entrada "Miembros" del menú de cuenta y de M21 solo aparece con `admin`. La ruta se protege igualmente con el 403 de la API, sin comprobación propia de permisos en el cliente.
 
 Errores de inicio de sesión: un 409 se trata como éxito y se vuelve a consultar la sesión. Un 429 deshabilita "Entrar" según `Retry-After` o, si no viene, durante 30 s. La barra superior muestra "Tu cuenta" y no ofrece "Crear organización" (necesidades 1 y 3).
 
@@ -159,72 +162,29 @@ Errores de inicio de sesión: un 409 se trata como éxito y se vuelve a consulta
 
 React Hook Form, sin librería de esquemas. Los errores 400 del servidor se aplican con `setError` cuando la clave de `errors` coincide con un campo y, si no, con un Notice. Los formularios de labor, cosecha y venta guardan sus valores en `sessionStorage` bajo `everfield.borrador.<userId>.<organizationId>.<formulario>` y los borran al confirmar, al descartar o al cerrar sesión. Las membresías no guardan borrador: el formulario es de dos campos.
 
-### D8. Contrato borrador `apps/web/contracts/farm-operations.draft.yaml` alineado con el DDL
+### D8. Contrato borrador (retirado)
 
-Es OpenAPI 3.0.3, igual que el de identidad. Usa `info.version: 0.1.0-draft`, reutiliza los esquemas de seguridad y declara `x-status: draft` con el texto "Borrador del frontend. Insumo para la tarea 2.2 de implement-functional-alpha; no es el contrato publicado por Backend". Vive en `apps/web/contracts/` porque este cambio no modifica `docs/openapi`. Si el líder lo adopta, lo publica en `docs/openapi` dentro de la tarea 2.2.
+Hasta el 12 de diciembre, la interfaz simuló las operaciones agrícolas con un contrato borrador propio (`apps/web/contracts/farm-operations.draft.yaml`, OpenAPI 3.0.3) con rutas `/api/v1/organizations/{organizationId}/...`, los literales del DDL como enums, `Idempotency-Key`, `ETag`/`If-Match` y la extensión `available` en el 409. Era un insumo para la tarea 2.2 de `implement-functional-alpha`. Backend publicó `agriculture.v1.json` y el borrador se retiró de `apps/web`, junto con su verificación contra el DDL (`scripts/check-contract.mjs`, Redocly y `contract:check`). Las diferencias están en D13.
 
-Criterio de nombres: rutas y propiedades en inglés y `camelCase`, como el contrato de identidad (`userId`, `role`). Los valores de estados, tipos, clases y unidades son los literales del DDL, sin traducir. Identificadores opacos (`string`). Cantidades y montos como cadenas decimales (`"15200.0000"`). Fechas `YYYY-MM-DD`. El `ETag` sale de `version_fila`. El actor nunca lo envía el cliente: lo pone el servidor desde la sesión.
+Lo que se mantiene del borrador: los valores de estados, tipos y unidades son los del DDL y del contrato del primer bloque (`en_cosecha` «Cosecha», `cerrado` «Completado»). Como la API real los publica como cadenas sin enum, viven en `src/domain/contract.ts` y `src/domain/labels.ts`. Una prueba compara los estados de ciclo con los que enumera la descripción de la transición en `agriculture.v1.json`. Un valor desconocido se muestra con una etiqueta legible y nunca rompe la pantalla.
 
-Rutas bajo `/organizations/{organizationId}` (en la columna Uso, IU = la pantalla la usa en este corte):
-
-| Método y ruta | Tabla del DDL | Uso |
-|---|---|---|
-| `GET /units-of-measure` | `unidades_medida` | IU: códigos y nombres de unidades |
-| `GET /farms`, `GET /farms/{farmId}` | `fincas` | IU |
-| `POST /farms` | `fincas` | Propuesta, sin IU |
-| `GET /farms/{farmId}/production-units` | `unidades_productivas` | IU |
-| `POST /farms/{farmId}/production-units` | `unidades_productivas` | Propuesta, sin IU |
-| `GET /crops`, `POST /crops` | `cultivos`, `variedades_cultivo` | IU (`GET`) / propuesta (`POST`) |
-| `GET /cycles?farmId&status`, `GET /cycles/{cycleId}` | `ciclos_produccion`, `unidades_ciclo`, `cultivos_unidad_ciclo` | IU |
-| `POST /cycles` | ídem | Propuesta, sin IU |
-| `POST /cycles/{cycleId}/status-transitions` | `ciclos_produccion`, `eventos_estado_ciclo` | Propuesta según `first-block-contract.md`: `{ targetStatus, reason? }` con `If-Match`; 409 por transición inválida, 412 por versión |
-| `GET /field-activities?cycleId`, `POST /field-activities` | `labores_campo`, `insumos_labor` | IU |
-| `GET /harvests?cycleId`, `POST /harvests` | `cosechas`, `lotes_cosecha` | IU |
-| `GET /inventory/items`, `GET /inventory/items/{itemId}` | `articulos_catalogo`, `saldos_inventario` | IU, con `ETag` |
-| `GET /inventory/items/{itemId}/movements` | `movimientos_inventario` | IU |
-| `GET /buyers` | `compradores` | IU |
-| `GET /sales`, `POST /sales` | `ventas`, `detalles_venta` | IU; `POST` con `If-Match` del artículo y 412 con el disponible actual |
-| `GET /dashboard` | vistas de `04_vistas_y_privilegios.sql` | IU: `value` nullable + `missingReason`, `formula`, `period`, `unit`, `completeness` |
-
-Correspondencia de valores (literales del DDL → etiqueta visible):
-
-| Campo del contrato | Columna del DDL | Valores |
-|---|---|---|
-| `Cycle.status` | `ciclos_produccion.estado` | `borrador` Borrador · `planificado` Planificado · `programado` Programado · `activo` Activo · `en_cosecha` Cosecha · `cosechado` Cosechado · `suspendido` Suspendido · `cerrado` Completado · `archivado` Archivado · `cancelado` Cancelado |
-| `ProductionUnit.unitClass` | `clase_unidad` | `fisica` Física · `logica` Lógica |
-| `ProductionUnit.unitType` | `tipo_unidad` (texto libre) | Datos sembrados: `parcela`, `lote`, `sector`, `vivero` |
-| `FieldActivity.activityType` | `labores_campo.tipo_labor` | `siembra`, `riego`, `fertilizacion`, `proteccion_cultivo`, `inspeccion`, `mantenimiento`, `cosecha`, `general` |
-| `FieldActivity.status` | `labores_campo.estado` | `planificado`, `en_progreso`, `completado`, `confirmado`, `cancelado` |
-| `FieldActivity.location` | `unidad_productiva_id` XOR `unidad_ciclo_id` | `productionUnitId` o `cycleUnitId`, exactamente uno |
-| `Harvest.harvestType` / `status` | `cosechas.tipo_cosecha` / `estado` | `parcial`, `final` / `borrador`, `pendiente_aprobacion`, `confirmado`, `anulado` |
-| `InventoryItem.itemType` | `articulos_catalogo.tipo_articulo` | `insumo`, `producto_agricola`, `doble_proposito` |
-| `InventoryMovement.movementType` | `movimientos_inventario.tipo_movimiento` | `entrada_cosecha` Entrada por cosecha, `despacho_venta` Salida por venta, `consumo` Consumo en labor, `merma` Merma, `entrada`, `ajuste_entrada`, `ajuste_salida`, `transferencia_*`, `devolucion_*` |
-| `InventoryMovement.sourceType` | `tipo_origen` | `lote_cosecha`, `labor_campo`, `detalle_venta`, `reversion` |
-| `Sale.status` / `documentClass` | `ventas.estado` / `clasificacion_documento` | `borrador`, `confirmado`, `cancelado` / `interno_no_fiscal` |
-| `unit` (todas las cantidades) | `estandares_medida.codigo` | `m2` m², `ha` ha, `tarea_do` tareas, `kg` kg, `lb` lb, `quintal_do` qq, `l` L, `unidad` unidades, `saco` sacos |
-
-Las etiquetas viven en `src/domain/labels.ts`, tipadas con las uniones generadas del contrato. Si el contrato añade un valor nuevo, la compilación falla hasta etiquetarlo. Las existencias insuficientes responden 409 con Problem Details de tipo `https://everfield.app/problems/insufficient-stock` y la extensión `available`. Las respuestas 401, 403 y 404 reutilizan las del contrato de identidad.
-
-Reglas del primer bloque que afectan a la interfaz: las etiquetas «Cosecha» y «Completado» salen del contrato confirmado por el PO. Los permisos por finca significan que una persona con membresía activa puede recibir 403 o 404 en una finca o ciclo concreto, y las pantallas lo tratan con el estado de página común, sin suponer acceso a todas las fincas. Si la API rechaza una labor porque falta la configuración inicial (FR-007), el formulario muestra el Problem Details con su explicación. El alta guiada queda fuera de este cambio, y los datos sembrados tienen la configuración completa.
-
-### D9. MSW: tres modos y escenarios
+### D9. MSW: solo pruebas y escenarios forzados
 
 `VITE_API_MOCKS` controla la simulación. Solo se lee en desarrollo y pruebas, y el `import()` de `src/mocks` está detrás de `import.meta.env.DEV`:
 
-| Valor | Uso | Identidad, organizaciones y membresías | Operaciones agrícolas |
-|---|---|---|---|
-| `farm` (por defecto en `npm run dev`) | Demostración local | API real por el proxy | MSW |
-| `all` | Playwright por defecto y desarrollo sin .NET | MSW (mismas cuentas, organizaciones e IDs que el README) | MSW |
-| `off` | Contra un backend real completo | API real | API real |
+| Valor | Uso | Qué responde MSW |
+|---|---|---|
+| `scenarios` (por defecto en `npm run dev`) | Desarrollo y demostración contra la API real | Solo el escenario forzado activo; todo lo demás va a la API por el proxy |
+| `all` | Vitest y Playwright (`npm run dev:e2e`) | Toda la API, con el contrato real y las mismas cuentas e IDs que el perfil `integration` |
+| `off` | Contra un backend sin el panel de desarrollo | Nada |
 
-Los handlers se escriben con los tipos de `generated/farm-operations.ts`. Datos en memoria por organización, que se reinician al recargar:
+Los handlers del modo `all` usan los tipos de `generated/agriculture.ts` y reproducen las reglas que usa el frontend: recursos `{ id, version, data }`, unidades de medida por id, borrador y confirmación de cosechas y ventas con `Idempotency-Key` e `If-Match` (428 sin él, 412 si la versión cambió), saldos por lote, 409 de existencias con `available` como `Quantity`, labores con `activity-inputs` y confirmación por clave, `GET setup`, panel con indicadores por `code` y 403 para `member`. Datos en memoria por organización:
 
-- **`org-1` (Finca Los Pinos):** finca "Los Pinos" (Jarabacoa, 40 `tarea_do`); unidades `parcela_norte` (`fisica`, `parcela`) y `vivero` (`logica`, `vivero`); cultivos plátano (`quintal_do`) y aguacate (`unidad`); ciclo `platano_2026` en estado `activo` sobre `parcela_norte`; insumos (fertilizante en `saco`) y un comprador.
-- **`org-2` (Cooperativa del Valle):** otros datos, para comprobar el aislamiento.
+- **`org-1` (Finca Los Pinos, `productor.demo` admin):** finca "Los Pinos" (Jarabacoa, 40 tareas), unidades `parcela_norte` y `vivero`, cultivos plátano (`quintal_do`) y aguacate (`unidad`), ciclo `platano_2026` activo con una cosecha confirmada (13 qq, 12 comercializables), producto «Plátano barahonero», fertilizante, un costo de RD$ 3,700 y dos compradores. El aguacate no tiene producto, para probar ese paso de la configuración.
+- **`org-2` (Cooperativa del Valle, `administrador.demo` admin):** ciclo de papa en cosecha sin cosechas y un costo, para el costo por unidad sin cosecha.
+- **Organización vacía:** `localStorage["everfield.datos"] = "vacio"` crea las organizaciones como la API real (solo unidades de medida e insumos de prueba), para probar la configuración inicial.
 
-Reglas simuladas: la cosecha crea un movimiento `entrada_cosecha` con la parte comercializable; la venta crea un `despacho_venta`, rechaza con 409 si no alcanza y deduplica por `Idempotency-Key`; la labor crea `consumo` de insumos; un recurso de otra organización responde 404. En modo `all`, los handlers de membresías replican el contrato (403 para `member`, 409 si el usuario ya es miembro activo).
-
-Escenarios forzados: `?escenario=403|404|412|500|sin-conexion|vacio|lento` o `localStorage["everfield.escenario"]`, con un panel de desarrollo plegable. Solo afectan a rutas simuladas.
+Escenarios forzados: `?escenario=403|404|412|500|sin-conexion|vacio|lento` o `localStorage["everfield.escenario"]`, con un panel de desarrollo plegable. Afectan a todas las rutas con ámbito de organización (agrícolas y membresías), también delante de la API real.
 
 ### D10. Servidor de desarrollo por HTTPS con el certificado de .NET
 
@@ -238,35 +198,71 @@ dotnet dev-certs https --export-path apps/web/.cert/localhost.pem --format Pem -
 
 ### D11. Pruebas
 
-- **Vitest + Testing Library (jsdom):** componentes base, `lib/format` y `domain/labels`, adaptadores de cada dominio (DTO de ejemplo → modelo de vista), cliente de API (CSRF antes de escribir, `Idempotency-Key`, Problem Details y red), guardas, formularios de cosecha y venta y la pantalla de miembros contra MSW en Node (`msw/node`).
+- **Vitest + Testing Library (jsdom):** componentes base, `lib/format` y `domain/labels`, adaptadores de cada dominio (DTO de `agriculture.v1.json` → modelo de vista), cliente de API (CSRF antes de escribir y después del login, `Idempotency-Key`, `If-Match`, Problem Details y red), guardas, formularios de labor, cosecha y venta, configuración inicial y la pantalla de miembros contra MSW en Node (`msw/node`).
 - **Playwright:** proyectos `movil` (Chromium, 390 × 844) y `escritorio` (Chromium, 1440 × 900); `webServer` con `vite --mode e2e` (`VITE_API_MOCKS=all`). Pruebas:
   - Recorrido: `productor.demo` → `org-1` → inicio → cosecha con merma → entrada en inventario → venta → lista de ventas e inventario descontado.
   - Miembros: en `org-1`, añadir `user-2` como `member`, cambiarle el rol y desactivarlo; en `org-2`, sin la entrada en el menú y 403 por enlace directo.
   - Estados: 401 en el inicio de sesión, sin organizaciones, 404 de organización ajena, 412 en la venta y sin conexión.
   - `@axe-core/playwright` en el inicio de sesión, el inicio y miembros.
-- **API real:** con `E2E_API=real`, `E2E_USUARIO` y `E2E_CLAVE`, Playwright usa `npm run dev` (modo `farm`) y ejecuta el recorrido y miembros contra la API local. Las credenciales nunca se escriben en archivos del repositorio.
+- **API real:** con `E2E_API=real`, `E2E_USUARIO` y `E2E_CLAVE`, Playwright usa `npm run dev` (modo `scenarios`) y ejecuta el recorrido y miembros contra la API local, después de completar la configuración inicial de `org-1`. Las credenciales nunca se escriben en archivos del repositorio.
 
 ### D12. Adaptadores entre DTO y pantallas
 
-Cada `features/<dominio>/api.ts` expone hooks de TanStack Query que devuelven modelos de vista definidos en `src/domain` (por ejemplo, `CycleView` con `statusLabel`, `units[].crops[]` y cantidades ya tipadas con su unidad). Las pantallas y componentes nunca importan `generated/*`, y una regla de ESLint (`no-restricted-imports`) lo impide. El adaptador es el único sitio que conoce los nombres de las propiedades del DTO. Cuando el líder de backend publique el contrato definitivo, se reemplaza el YAML, se regeneran los tipos y la compilación señala qué adaptadores ajustar. Las pantallas no cambian mientras el significado de los datos se mantenga. Alternativa descartada: usar directamente los tipos generados en los componentes. Es menos código hoy, pero ata cada pantalla a nombres que todavía no están acordados.
+Cada `features/<dominio>/api.ts` expone hooks de TanStack Query que devuelven modelos de vista definidos en `src/domain` (por ejemplo, `CycleView` con `statusLabel`, `units[].crops[]` y cantidades ya tipadas con su unidad). Las pantallas y componentes nunca importan `generated/*`, y una regla de ESLint (`no-restricted-imports`) lo impide. El adaptador es el único sitio que conoce los nombres de las propiedades del DTO. Al publicarse `agriculture.v1.json` se regeneraron los tipos y solo se reescribieron los adaptadores: los modelos de vista no cambiaron, y los formularios solo cambiaron en lo que la API pide de más (D13). Alternativa descartada: usar directamente los tipos generados en los componentes. Es menos código hoy, pero ata cada pantalla a nombres que todavía no están acordados.
+
+### D13. API agrícola real (`agriculture.v1.json`)
+
+Diferencias con el borrador y cómo las absorben los adaptadores:
+
+| Tema | Borrador | API real | Adaptador |
+|---|---|---|---|
+| Rutas | `field-activities`, `items`, `items/{id}/movements`, `units-of-measure` | `activities`, `inventory/items`, `inventory/balances`, `inventory/movements`, `inventory/locations`, `measurement-units`, `setup`, `farms/{id}/activity-inputs` | Hooks por dominio en `features/*/api.ts` |
+| Forma | DTO planos con nombres | `{ id, version, data }`; ciclos con `state` y `allowedTransitions`; cosechas y ventas como `Trade { state, data, history }` | Un catálogo por organización (`measurement-units`, `farms`, `production-units` por finca, `crops`) resuelve nombres |
+| Unidades | Código (`quintal_do`) | Id de unidad por organización (`unitId`); cantidades `{ value, unitId }` y números o cadenas | `unitCodeOf` y `unitIdOf` traducen; `lib/format` sigue usando el código |
+| Ciclo y unidad | `cycleUnitId`, `status`, `statusReason` | `unitId` de la unidad productiva, `state`, eventos con `target` y `reason` | `cycleUnitId` = `unitId`; el motivo sale del último evento |
+| Estados y tipos | Enums del DDL | Cadenas sin enum (los mismos literales; cosecha `borrador`/`confirmado`/`anulado`) | Uniones locales en `domain/contract.ts` |
+| Cosecha | Un `POST` con `If-Match` del artículo | Borrador (`POST harvests`, `Idempotency-Key`) y `POST harvests/{id}/confirm` con `If-Match` y otra clave; lotes con código, producto, ubicación, un motivo y `disposition` | El formulario genera el código de lote, elige el producto del cultivo y la ubicación de la finca, une los motivos y pide el destino del rechazo y la merma |
+| Venta | Un `POST` con artículo e `If-Match` del artículo | Borrador con líneas por saldo (`balanceId`) y confirmación con `If-Match` de la versión del borrador | Reparte la cantidad entre los saldos del producto, de mayor a menor |
+| Labor | Insumos por artículo, un `POST` | `POST activities` (sin `Idempotency-Key`) en estado `completado` y `POST activities/{id}/confirm { version, idempotencyKey }`; insumos por saldo de `activity-inputs` | Recuerda la labor creada para que un reintento solo confirme; si la confirmación rechaza los datos, la cancela |
+| Panel | `indicators[] { key, completeness, missingReason }` y ciclo activo | `totals[] { code, value, unit, formula, missing, cycleId, itemId }`; códigos `produced`, `closing`, `cost`, `income`, `costPerMarketableUnit`… | El ciclo activo sale de `cycles`; el margen parcial se calcula como `income` − `cost`; `missing` se traduce a un motivo en español |
+| Errores | `type` URI; 409 con `available` decimal; 412 en la venta | Sin URIs de `type`; 409 con `available` `Quantity`, `itemId` (saldo), `balanceId` y `shortage`; 412 si cambia la versión y 428 sin `If-Match` | `availableFrom` lee `Quantity`, número o cadena; los formularios se guían por el estado HTTP |
+| Permisos | Cualquier miembro | `admin` y `farm_manager`; ventas, compradores, movimientos y altas de finca, cultivo y artículo solo `admin` | La pantalla muestra el 403 común; las listas de ventas degradan a vacío |
+
+Fechas: `date` y `actualStart` son instantes. La interfaz envía la hora actual si el día elegido es hoy (la API rechaza fechas futuras) y, si no, las 12:00 de ese día en la zona `America/Santo_Domingo`. Al mostrar, convierte el instante al día civil de esa zona. Los borradores de cosecha y venta no se muestran en las listas.
+
+### D14. Configuración inicial
+
+`/o/:organizationId/configurar` lee `GET setup` y lo combina con el catálogo, los ciclos, los artículos y los compradores para mostrar, en tarjetas con "Listo" o "Pendiente", lo mínimo del recorrido: finca, unidad productiva, cultivo (los tres de `missingSteps`), producto de inventario del cultivo, ciclo activo y comprador. Cada paso pendiente tiene un formulario mínimo:
+
+- **Finca:** nombre, localidad y área opcional en tareas; responsable = la persona de la sesión. Solo `admin`.
+- **Unidad productiva:** finca, nombre, clase, tipo y área opcional; el código se deriva del nombre.
+- **Cultivo:** nombre y unidad de producción (qq, kg, lb, unidad o saco). Crea también el producto de inventario (`producto_agricola`, categoría `cosecha`, misma unidad, `cropId`), porque la cosecha lo necesita. Solo `admin`.
+- **Producto:** solo aparece si un cultivo no tiene producto. Solo `admin`.
+- **Ciclo activo:** nombre, unidad, cultivo, método, fecha de establecimiento y fecha estimada de cosecha. Crea el ciclo en borrador y lo lleva a `planificado` y `activo`.
+- **Comprador:** nombre y tipo. Solo se muestra a `admin`, porque compradores y ventas son de administración.
+
+Inicio, los formularios de cosecha y labor sin ciclo activo y la venta sin compradores enlazan a esta pantalla. Quien no administra ve "Lo crea quien administra la organización." en los pasos de administración.
 
 ## Risks / Trade-offs
 
 - [Plazo de dos días] → El orden de las tareas pone el recorrido de Playwright en marcha temprano. Si hace falta, primero se recorta labor (6.6) y después las acciones de cambio de rol y desactivación de miembros. Listar y añadir se mantienen.
-- [El líder de backend puede elegir otros DTO o rutas en la tarea 2.2] → Los adaptadores (D12) concentran el impacto, y los literales del DDL reducen el riesgo de que cambie el significado.
+- [La API agrícola puede cambiar mientras está en memoria] → Los adaptadores (D12) concentran el impacto y `npm run api:check` detecta un contrato nuevo.
+- [Escrituras en dos pasos] → Si la confirmación falla, el borrador queda en la API. Las claves se reutilizan en el reintento, así que no se duplica; los borradores no se muestran en las listas. Una labor rechazada al confirmar se cancela antes de crear otra.
+- [`farm_manager` sin historial de movimientos] → El detalle de un artículo responde 403 para ese rol. Pendiente en [backend-needs.md](backend-needs.md).
+- [El saldo del movimiento es el del lote] → Cada cosecha entra en su lote, así que el historial muestra el saldo del lote, no el total del artículo. Pendiente en [backend-needs.md](backend-needs.md).
 - [Estados del ciclo aún abiertos en el PRD (`cosecha`/`completado`)] → Se muestran los diez estados del DDL. Si el acuerdo cambia, solo cambian el contrato y `domain/labels.ts`.
-- [La simulación puede divergir de las reglas reales (merma, existencias, idempotencia)] → Las reglas simuladas se describen en cada operación del YAML para que el backend las confirme o corrija.
+- [La simulación de las pruebas puede divergir de la API real] → Reproduce solo las reglas que el frontend usa, tomadas del contrato y del código del perfil `integration`; la tarea 7.5 ejecuta el recorrido contra la API real.
 - [La API de membresías no expone nombre ni usuario y solo admite añadir por ID] → Limitación aceptada del Alpha: la lista muestra el ID y el alta pide el ID. Pendiente en [backend-needs.md](backend-needs.md).
 - [Certificado HTTPS no exportado en una máquina] → Vite arranca por HTTP con un aviso, y el README de `apps/web` explica el paso.
-- [Pantallas agrícolas contra la API real] → Con `VITE_API_MOCKS=off` (o cualquier modo que deje pasar las rutas agrícolas al backend), las rutas de fincas, ciclos, inventario, ventas, labores y panel aún no existen en la API y responden 404. La aplicación muestra entonces el estado genérico "No encontrado o sin acceso", que sugiere un problema de permisos. **Mejora pendiente (no implementada en este cambio):** distinguir ese caso y mostrar un estado propio del tipo "Este módulo todavía no está conectado", sin "Cambiar de organización". La forma de detectarlo (lista de módulos conectados por configuración, o un tipo de problema específico del backend) queda por decidir con Backend cuando publique la API de la tarea 2.2 de `implement-functional-alpha`. Mientras tanto, la demostración usa `npm run dev` (modo `farm`) o `npm run dev:mocks`.
+- [Módulos sin API] → Hasta el 12 de diciembre, las rutas agrícolas respondían 404 contra la API real y la interfaz mostraba "No encontrado o sin acceso". Con `agriculture.v1.json` el recorrido ya no lo sufre. **Mejora pendiente (no implementada):** cuando se añadan pantallas de módulos que la API aún no publique, mostrar un estado propio del tipo "Este módulo todavía no está conectado", sin "Cambiar de organización". La forma de detectarlo queda por decidir con Backend.
 
 ## Migration Plan
 
-No hay datos ni despliegue que migrar. Para revertir, basta con eliminar `apps/web`. Cuando el backend publique la API de operaciones y su contrato en `docs/openapi`: apuntar `api:types` a ese archivo, retirar `apps/web/contracts/farm-operations.draft.yaml`, ejecutar `npm run api:types`, corregir los adaptadores que la compilación señale, cambiar el modo por defecto de desarrollo a `off` y retirar los handlers de los dominios ya reales.
+No hay datos ni despliegue que migrar. Para revertir, basta con eliminar `apps/web`. La migración al contrato real se hizo el 12 de diciembre (tareas 8.1 a 8.6): `api:types` apunta a `agriculture.v1.json`, el borrador se retiró, los adaptadores se reescribieron y el modo por defecto de desarrollo pasó a `scenarios`. Cuando Backend publique la versión con PostgreSQL, se regeneran los tipos y se corrigen los adaptadores que la compilación señale.
 
 ## Open Questions
 
-- ¿Revisará el líder de backend el contrato borrador antes del 14? Si no, se presenta como borrador y la revisión queda como pendiente en [backend-needs.md](backend-needs.md).
+- ¿Puede `farm_manager` crear cultivos, productos y compradores y ver movimientos? Hoy la API lo reserva a `admin` (filas de "Intervenciones" en `tasks.md`).
 - Nombre exacto en Figma de la variable de hoja `#7A9E4F`. Se confirma al extraer los tokens en la tarea 2.1, sin afectar al valor.
 
 ## Coordinación fuera de este cambio

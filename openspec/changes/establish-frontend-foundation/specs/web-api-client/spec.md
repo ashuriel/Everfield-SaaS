@@ -34,13 +34,17 @@ Antes de cada solicitud que modifica estado, la aplicación SHALL obtener un tok
 - **WHEN** la persona cierra sesión
 - **THEN** la aplicación pide un token con la sesión activa y lo envía en `X-CSRF-Token` con `POST /api/v1/identity/logout`
 
-#### Scenario: Escritura simulada
-- **WHEN** se registra una cosecha contra la API simulada
-- **THEN** la solicitud lleva `X-CSRF-Token` y la simulación la rechaza con 400 si falta
+#### Scenario: Escritura agrícola
+- **WHEN** se registra una cosecha
+- **THEN** cada solicitud de escritura lleva `X-CSRF-Token`, y la simulación de pruebas la rechaza con 400 si falta
+
+#### Scenario: Token renovado tras el login
+- **WHEN** el inicio de sesión responde 204 (o 409 por sesión ya activa)
+- **THEN** la aplicación pide un token nuevo con `GET /api/v1/identity/csrf` antes de cualquier otra escritura
 
 ### Requirement: Tipos generados desde OpenAPI
 
-Los tipos de solicitudes y respuestas SHALL generarse desde `docs/openapi/identity-organizations.v1.yaml` (solo lectura) y `apps/web/contracts/farm-operations.draft.yaml`, y MUST NOT escribirse a mano.
+Los tipos de solicitudes y respuestas SHALL generarse desde `docs/openapi/identity-organizations.v1.yaml` y `docs/openapi/agriculture.v1.json` (ambos de solo lectura), y MUST NOT escribirse a mano.
 
 #### Scenario: Contrato actualizado
 - **WHEN** cambia un contrato y se ejecuta el comando de generación
@@ -76,23 +80,27 @@ La aplicación SHALL distinguir sin sesión (401), sin permiso (403), no encontr
 
 ### Requirement: Pantallas independientes del origen de los datos
 
-Las pantallas SHALL recibir los datos de operaciones agrícolas en un modelo de vista propio de la aplicación, y el cambio entre la simulación y la API real MUST NOT requerir cambios en pantallas ni componentes cuando la API cumple el contrato.
+Las pantallas SHALL recibir los datos de operaciones agrícolas en un modelo de vista propio de la aplicación, y un cambio en la forma de los DTO MUST NOT requerir cambios en pantallas ni componentes mientras el significado de los datos se mantenga.
 
-#### Scenario: Cambio a la API real
-- **WHEN** se desactiva la simulación de operaciones agrícolas y la API real responde según el contrato
-- **THEN** las pantallas de fincas, unidades productivas, cultivos y ciclos muestran los datos reales sin cambios en su código
+#### Scenario: Paso a la API real
+- **WHEN** los adaptadores pasan del contrato borrador a `agriculture.v1.json`
+- **THEN** las pantallas de inicio, fincas, unidades productivas, cultivos, ciclos, inventario y ventas muestran los datos reales sin cambios en su código
 
 #### Scenario: Cambio en un DTO
-- **WHEN** el contrato definitivo renombra un campo de una respuesta
+- **WHEN** el contrato renombra un campo de una respuesta
 - **THEN** la compilación falla solo en el adaptador de ese dominio y no en las pantallas
 
 ### Requirement: Escrituras idempotentes
 
-Cada escritura de operaciones agrícolas SHALL enviar una clave `Idempotency-Key` generada una vez por intento de registro y reutilizada en sus reintentos.
+Cada escritura agrícola que el contrato declara idempotente SHALL enviar una clave `Idempotency-Key` generada una vez por intento de registro y reutilizada en sus reintentos; las confirmaciones SHALL enviar además `If-Match` con la versión del borrador. Una escritura sin clave en el contrato SHALL protegerse recordando el registro creado.
 
 #### Scenario: Reintento tras fallo de red
 - **WHEN** la persona reintenta confirmar una venta después de un fallo de red
-- **THEN** la solicitud repite la misma `Idempotency-Key` y la simulación registra una sola venta
+- **THEN** las solicitudes repiten las mismas claves y se registra una sola venta
+
+#### Scenario: Labor reintentada
+- **WHEN** la labor se creó pero su confirmación falló por la red y la persona reintenta
+- **THEN** la aplicación solo confirma la labor ya creada
 
 ### Requirement: Sin caché persistente de datos autenticados
 
@@ -102,16 +110,20 @@ La aplicación SHALL mantener los datos autenticados solo en memoria, MUST NOT g
 - **WHEN** la persona cambia de organización
 - **THEN** ninguna consulta muestra datos de la organización anterior, ni siquiera brevemente
 
-### Requirement: Simulación de los dominios sin API
+### Requirement: Simulación solo para pruebas y escenarios forzados
 
-En desarrollo y en pruebas, la aplicación SHALL simular con MSW las rutas del contrato borrador de operaciones agrícolas con datos tipados por los tipos generados, y SHALL dejar pasar a la API real las rutas de identidad, organizaciones y membresías salvo que se active la simulación completa.
+En desarrollo, la aplicación SHALL enviar todas las solicitudes a la API real y usar MSW solo para el escenario forzado que se active. En pruebas, SHALL poder simular toda la API (identidad, organizaciones, membresías y operaciones agrícolas) con el contrato real y datos tipados por los tipos generados.
 
 #### Scenario: Desarrollo con API real
-- **WHEN** la aplicación corre en desarrollo con la simulación por defecto
-- **THEN** el inicio de sesión y la lista de miembros llegan a la API real y la lista de fincas la responde la simulación
+- **WHEN** la aplicación corre en desarrollo sin escenario forzado
+- **THEN** el inicio de sesión, la lista de miembros y la lista de fincas llegan a la API real
 
-#### Scenario: Simulación completa
-- **WHEN** se activa la simulación completa
+#### Scenario: Escenario forzado delante de la API real
+- **WHEN** en desarrollo se activa el escenario `sin-conexion`
+- **THEN** las rutas de la organización fallan como sin conexión y al quitarlo vuelven a la API real
+
+#### Scenario: Simulación completa en pruebas
+- **WHEN** Vitest o Playwright activan la simulación completa
 - **THEN** identidad, organizaciones, membresías y operaciones agrícolas se responden sin backend
 
 #### Scenario: Compilación de producción

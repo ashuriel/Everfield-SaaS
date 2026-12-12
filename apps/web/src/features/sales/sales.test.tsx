@@ -97,16 +97,20 @@ describe('Ventas', () => {
     expect(screen.getByLabelText(/^Cantidad/)).toHaveValue('')
   })
 
-  it('envía If-Match con el ETag del artículo mostrado', async () => {
+  it('crea el borrador sin If-Match y lo confirma con If-Match de la versión del borrador', async () => {
     const user = userEvent.setup()
+    let draftIfMatch: string | null = 'sin-solicitud'
     let ifMatch: string | null = null
     server.events.on('request:start', ({ request }) => {
-      if (request.method === 'POST' && request.url.endsWith('/sales')) ifMatch = request.headers.get('If-Match')
+      if (request.method !== 'POST') return
+      if (request.url.endsWith('/sales')) draftIfMatch = request.headers.get('If-Match')
+      if (request.url.endsWith('/confirm')) ifMatch = request.headers.get('If-Match')
     })
     await openForm()
     await fill(user, '1')
     await user.click(screen.getByRole('button', { name: 'Confirmar venta' }))
     await screen.findByRole('heading', { name: 'Venta registrada' })
+    expect(draftIfMatch).toBeNull()
     expect(ifMatch).toBe('"1"')
   })
 })

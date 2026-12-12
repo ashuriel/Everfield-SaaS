@@ -128,15 +128,16 @@ export type MembershipWriteResult =
   | { ok: false; status: 400; errors: Record<string, string[]> }
   | { ok: false; status: 404 | 409 }
 
+/** Roles asignables en la API en memoria: farm_manager es solo de demostración. */
 function validRole(role: unknown): role is MembershipRole {
-  return role === 'admin' || role === 'member'
+  return role === 'admin' || role === 'member' || role === 'farm_manager'
 }
 
 /** Alta o reactivación, como DevelopmentOrganizations.AddAsync del backend. */
 export function addMembership(organizationId: string, userId: unknown, role: unknown): MembershipWriteResult {
   const organization = findOrganization(organizationId)
   if (!organization) return { ok: false, status: 404 }
-  if (!validRole(role)) return { ok: false, status: 400, errors: { role: ['Role must be admin or member.'] } }
+  if (!validRole(role)) return { ok: false, status: 400, errors: { role: ['Role must be admin, member or farm_manager.'] } }
   if (typeof userId !== 'string' || !knownUserIds().includes(userId)) {
     return { ok: false, status: 400, errors: { userId: ['An existing user is required.'] } }
   }
@@ -155,7 +156,7 @@ export function addMembership(organizationId: string, userId: unknown, role: unk
 export function changeRole(organizationId: string, membershipId: string, role: unknown): MembershipWriteResult {
   const membership = getMembership(organizationId, membershipId)
   if (!membership || !membership.active) return { ok: false, status: 404 }
-  if (!validRole(role)) return { ok: false, status: 400, errors: { role: ['Role must be admin or member.'] } }
+  if (!validRole(role)) return { ok: false, status: 400, errors: { role: ['Role must be admin, member or farm_manager.'] } }
   membership.role = role
   return { ok: true, status: 200, membership: { ...membership } }
 }

@@ -13,15 +13,15 @@ import { Field, SelectField } from '../../design-system/components/Field.tsx'
 import { Notice } from '../../design-system/components/Notice.tsx'
 import { PageState } from '../../design-system/components/PageState.tsx'
 import { Icon } from '../../design-system/icons/Icon.tsx'
-import type { HarvestType, UnitCode } from '../../domain/contract.ts'
-import { HARVEST_TYPE_LABELS } from '../../domain/labels.ts'
+import { HARVEST_DISPOSITIONS, type HarvestDisposition, type HarvestType, type UnitCode } from '../../domain/contract.ts'
+import { HARVEST_DISPOSITION_LABELS, HARVEST_TYPE_LABELS } from '../../domain/labels.ts'
 import type { HarvestView } from '../../domain/models.ts'
 import { DECIMAL_HINT, parseScaled, scaledToNumber, toContractDecimal } from '../../lib/decimalInput.ts'
 import { removeDraft } from '../../lib/drafts.ts'
-import { formatQuantity, todayIsoDate } from '../../lib/format.ts'
+import { businessInstant, formatQuantity, todayIsoDate } from '../../lib/format.ts'
 import { initialValues, useDraftAutosave } from '../../lib/useDraft.ts'
-import { openCycles, useCrops, useCycle, useCycles } from '../farm/api.ts'
-import { useCreateHarvest } from '../inventory/api.ts'
+import { openCycles, useCatalog, useCrops, useCycle, useCycles } from '../farm/api.ts'
+import { useCreateHarvest, useInventoryItems, useLocations, type TwoStepKeys } from '../inventory/api.ts'
 import styles from './HarvestPage.module.css'
 
 export interface HarvestFormValues {
@@ -35,7 +35,10 @@ export interface HarvestFormValues {
   waste: string
   rejectedReason: string
   wasteReason: string
+  disposition: HarvestDisposition
 }
+
+const newKeys = (): TwoStepKeys => ({ create: newIdempotencyKey(), confirm: newIdempotencyKey() })
 
 const FIELDS: (keyof HarvestFormValues)[] = ['cycleUnitId', 'harvestedOn', 'harvestType', 'produced', 'marketable', 'rejected', 'waste', 'rejectedReason', 'wasteReason']
 
@@ -50,6 +53,7 @@ const defaults = (): HarvestFormValues => ({
   waste: '0',
   rejectedReason: '',
   wasteReason: '',
+  disposition: 'descartado',
 })
 
 const decimalRule = (label: string, positive = false) => (value: string) => {
@@ -98,11 +102,14 @@ function HarvestDone({ harvest, unit, onAnother }: { harvest: HarvestView; unit:
 
 /** Registrar cosecha (M12, M12b, M13, D06) con reparto y merma. */
 export function HarvestPage() {
-  const { organization, draftScope } = useActiveOrganization()
+  const { organization, draftScope, userId } = useActiveOrganization()
   const cycles = useCycles(organization.id)
   const crops = useCrops(organization.id)
+  const catalog = useCatalog(organization.id)
+  const items = useInventoryItems(organization.id)
   const create = useCreateHarvest(organization.id)
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey)
+  // Claves del borrador y de su confirmación: se reutilizan si hay que reintentar.
+  const [keys, setKeys] = useState(newKeys)
   const [done, setDone] = useState<HarvestView | null>(null)
   const [failure, setFailure] = useState<unknown>(null)
   const sending = useRef(false)
@@ -130,6 +137,12 @@ export function HarvestPage() {
   const cycleUnitId = watch('cycleUnitId')
   const unitCrop = cycle.data?.units.find((unit) => unit.cycleUnitId === cycleUnitId)?.crops[0]
   const unit: UnitCode | undefined = crops.data?.find((crop) => crop.id === unitCrop?.cropId)?.productionUnit
+  const farmId = catalog.data?.units.find((row) => row.id === cycleUnitId)?.farmId
+  const totalUnitId = catalog.data?.crops.find((crop) => crop.id === unitCrop?.cropId)?.data.productionUnitId
+  const locations = useLocations(organization.id, farmId)
+  const location = locations.data?.[0]
+  const product = items.data?.find((item) => item.cropId === unitCrop?.cropId && item.itemType !== 'insumo')
+  const missingSetup = Boolean(cycleUnitId && unitCrop && items.data && locations.data && (!product || !location))
 
   const [produced, marketable, rejected, waste] = watch(['produced', 'marketable', 'rejected', 'waste'])
   const parts = [marketable, rejected, waste].map(parseScaled)
@@ -141,9 +154,11 @@ export function HarvestPage() {
   const rejectedScaled = parseScaled(rejected) ?? 0
   const wasteScaled = parseScaled(waste) ?? 0
 
-  if (cycles.isPending || crops.isPending) return <PageState kind="loading" loadingLabel="Preparando el formulario…" />
+  if (cycles.isPending || crops.isPending || catalog.isPending || items.isPending) return <PageState kind="loading" loadingLabel="Preparando el formulario…" />
   if (cycles.isError) return <ErrorState error={cycles.error} onRetry={() => cycles.refetch()} />
   if (crops.isError) return <ErrorState error={crops.error} onRetry={() => crops.refetch()} />
+  if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
+  if (items.isError) return <ErrorState error={items.error} onRetry={() => items.refetch()} />
 
   const header = <PageHeader eyebrow="Registrar" title="Nueva cosecha" back={{ to: orgPath(organization.id), label: 'Inicio' }} />
 
@@ -151,7 +166,16 @@ export function HarvestPage() {
     return (
       <>
         {header}
-        <PageState kind="empty" title="No hay ciclos activos" description="Para registrar una cosecha hace falta un ciclo activo o en cosecha." />
+        <PageState
+          kind="empty"
+          title="No hay ciclos activos"
+          description="Para registrar una cosecha hace falta un ciclo activo o en cosecha."
+          action={
+            <Link to={orgPath(organization.id, 'configurar')} className="app-button-link" data-variant="primary">
+              Completar la configuración
+            </Link>
+          }
+        />
       </>
     )
   }
@@ -173,7 +197,7 @@ export function HarvestPage() {
   }
 
   const submit = handleSubmit(async (values) => {
-    if (sending.current || !unit) return
+    if (sending.current || !unit || !unitCrop || !product || !location || !totalUnitId) return
     if (difference !== 0) {
       setError('produced', { message: 'El reparto debe sumar lo producido: revisa comercializable, rechazo y merma.' })
       setFocus('produced')
@@ -182,25 +206,42 @@ export function HarvestPage() {
     sending.current = true
     setFailure(null)
     try {
+      // La API guarda un único motivo por lote para el rechazo y la merma.
+      const reason = [
+        rejectedScaled > 0 ? `Rechazo: ${values.rejectedReason.trim()}` : null,
+        wasteScaled > 0 ? `Merma: ${values.wasteReason.trim()}` : null,
+      ]
+        .filter(Boolean)
+        .join('. ')
       const harvest = await create.mutateAsync({
-        idempotencyKey,
+        keys,
         input: {
-          cycleUnitId: values.cycleUnitId,
+          cycleId: values.cycleId,
+          unitId: values.cycleUnitId,
+          cropId: unitCrop.cropId,
           harvestType: values.harvestType as HarvestType,
-          harvestedOn: values.harvestedOn,
-          unit,
-          produced: toContractDecimal(values.produced),
-          marketable: toContractDecimal(values.marketable),
-          rejected: toContractDecimal(values.rejected),
-          waste: toContractDecimal(values.waste),
-          ...(rejectedScaled > 0 ? { rejectedReason: values.rejectedReason.trim() } : {}),
-          ...(wasteScaled > 0 ? { wasteReason: values.wasteReason.trim() } : {}),
+          date: businessInstant(values.harvestedOn),
+          responsibleUserId: userId,
+          totalUnitId,
+          lot: {
+            // Código de lote único y estable entre reintentos.
+            code: `cos_${values.harvestedOn.replaceAll('-', '')}_${keys.create.replaceAll('-', '').slice(0, 8)}`,
+            itemId: product.id,
+            locationId: location.id,
+            produced: toContractDecimal(values.produced),
+            marketable: toContractDecimal(values.marketable),
+            rejected: toContractDecimal(values.rejected),
+            waste: toContractDecimal(values.waste),
+            ...(reason ? { reason, disposition: values.disposition } : {}),
+          },
         },
       })
       removeDraft(draftScope, 'cosecha')
-      setIdempotencyKey(newIdempotencyKey())
+      setKeys(newKeys())
       setDone(harvest)
     } catch (error) {
+      // Un 4xx obliga a cambiar los datos: el siguiente envío es otra solicitud con claves nuevas.
+      if (isApiError(error) && error.status < 500) setKeys(newKeys())
       const fieldErrors = isApiError(error) && error.status === 400 ? Object.entries(error.fieldErrors) : []
       const known = fieldErrors.filter(([key]) => (FIELDS as string[]).includes(key))
       known.forEach(([key, messages], index) => {
@@ -285,6 +326,13 @@ export function HarvestPage() {
               error={errors.wasteReason?.message}
             />
           ) : null}
+          {rejectedScaled > 0 || wasteScaled > 0 ? (
+            <SelectField
+              label="Destino del rechazo y la merma"
+              options={HARVEST_DISPOSITIONS.map((value) => ({ value, label: HARVEST_DISPOSITION_LABELS[value] }))}
+              {...register('disposition')}
+            />
+          ) : null}
           {differenceText ? (
             <p className={`${styles.difference} ${difference === 0 ? styles.ok : styles.off}`} role="status">
               <Icon name={difference === 0 ? 'exito' : 'alerta'} />
@@ -296,6 +344,19 @@ export function HarvestPage() {
         {!unit && cycleUnitId ? (
           <Notice tone="warning" title="Falta la unidad de producción">
             El cultivo de esta unidad no tiene unidad de producción en el catálogo.
+          </Notice>
+        ) : null}
+        {missingSetup ? (
+          <Notice
+            tone="warning"
+            title="Falta el producto o la ubicación de inventario"
+            action={
+              <Link to={orgPath(organization.id, 'configurar')} className="app-button-link">
+                Completar la configuración
+              </Link>
+            }
+          >
+            La parte comercializable entra al inventario como producto del cultivo, en una ubicación de la finca.
           </Notice>
         ) : null}
 

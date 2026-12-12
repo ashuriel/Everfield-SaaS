@@ -10,7 +10,7 @@ async function openForm() {
   await signIn('productor.demo')
   renderApp('/o/org-1/registrar/labor')
   await screen.findByRole('form', { name: 'Nueva labor' })
-  await waitFor(() => expect(screen.getByLabelText(/Unidad del ciclo/)).toHaveValue('cu-parcela-norte-2026'))
+  await waitFor(() => expect(screen.getByLabelText(/Unidad del ciclo/)).toHaveValue('pu-parcela-norte'))
 }
 
 describe('Nueva labor', () => {

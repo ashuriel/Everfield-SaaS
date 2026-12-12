@@ -14,8 +14,9 @@ describe('Inicio', () => {
     expect(screen.getByRole('list', { name: 'Ciclos activos' })).toHaveTextContent('Plátano 2026')
     expect(screen.getByText('13 qq')).toBeInTheDocument()
     expect(screen.getByText('RD$ 3,700.00')).toBeInTheDocument()
-    expect(screen.getByText('RD$ 284.62')).toBeInTheDocument()
-    expect(screen.getByText('3700 ÷ 13')).toBeInTheDocument()
+    // Costo por unidad comercializable de la API: 3700 / 12 qq comercializables.
+    expect(screen.getByText('RD$ 308.33')).toBeInTheDocument()
+    expect(screen.getByText(/costo neto del ciclo \/ cantidad comercializable/)).toBeInTheDocument()
   })
 
   it('sin ventas, los ingresos muestran "Datos insuficientes" y no 0', async () => {
@@ -27,12 +28,12 @@ describe('Inicio', () => {
   })
 
   it('sin cosecha, el costo por unidad muestra "Datos insuficientes" y "Falta registrar una cosecha"', async () => {
-    await signIn('productor.demo')
+    await signIn('administrador.demo')
     renderApp('/o/org-2')
     const band = await screen.findByRole('region', { name: 'Ciclo actual' })
     expect(within(band).getByText('Papa invierno 2026')).toBeInTheDocument()
     expect(screen.getAllByText('Datos insuficientes').length).toBeGreaterThan(0)
-    expect(screen.getByText(/Falta registrar una cosecha/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Falta registrar una cosecha/).length).toBeGreaterThan(0)
   })
 
   it('el error del panel ofrece reintentar con el traceId plegado', async () => {
@@ -42,6 +43,14 @@ describe('Inicio', () => {
     // El 5xx se reintenta una vez (D5) antes de mostrar el error.
     expect(await screen.findByRole('button', { name: 'Reintentar' }, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByText('Detalle técnico')).toBeInTheDocument()
+  })
+
+  it('una organización vacía lleva a la configuración inicial', async () => {
+    await signIn('productor.demo')
+    localStorage.setItem('everfield.datos', 'vacio')
+    renderApp('/o/org-1')
+    expect(await screen.findByRole('heading', { name: 'Todavía no hay un ciclo en curso' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Completar la configuración' })).toHaveAttribute('href', '/o/org-1/configurar')
   })
 
   it('el escenario vacío explica que no hay ciclo en curso', async () => {

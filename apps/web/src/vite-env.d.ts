@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Simulación con MSW en desarrollo y pruebas: farm (por defecto), all u off. */
-  readonly VITE_API_MOCKS?: 'farm' | 'all' | 'off'
+  /** MSW en desarrollo y pruebas: scenarios (por defecto, API real), all (pruebas) u off. */
+  readonly VITE_API_MOCKS?: 'scenarios' | 'all' | 'off'
 }
 
 interface ImportMeta {

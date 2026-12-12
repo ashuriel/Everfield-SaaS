@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { csrfHeader, farmClient, farmWriteHeaders, identityClient, newIdempotencyKey, unwrap } from './client.ts'
+import { agricultureClient, csrfHeader, identityClient, idempotentHeaders, newIdempotencyKey, unwrap, versionedHeaders } from './client.ts'
 import { ApiError, OfflineError, isApiError } from './errors.ts'
 import { messageFor } from './messages.ts'
 
@@ -100,15 +100,30 @@ describe('cliente de API', () => {
       }),
     )
     const key = newIdempotencyKey()
-    const body = { buyerId: 'b-1', soldOn: '2026-12-12', lines: [{ itemId: 'i-1', quantity: '2', unitPrice: '1500' }] }
+    const body = { buyerId: 'b-1', date: '2026-12-12T12:00:00-04:00', currency: 'DOP', responsibleUserId: 'user-1', lines: [{ balanceId: 'bal-1', quantity: '2', unitPrice: '1500' }] }
     const send = () =>
-      farmClient().POST('/organizations/{organizationId}/sales', {
-        params: { path: { organizationId: 'org-1' }, header: farmWriteHeaders(key) },
+      agricultureClient().POST('/api/v1/organizations/{organizationId}/sales', {
+        params: { path: { organizationId: 'org-1' }, header: idempotentHeaders(key) },
         body,
       })
     await expect(send()).rejects.toBeInstanceOf(OfflineError)
     await send()
     expect(keys).toEqual([key, key])
+  })
+
+  it('la confirmación agrícola envía If-Match con la versión del borrador', async () => {
+    let ifMatch: string | null = null
+    server.use(
+      csrfHandler(),
+      http.post('/api/v1/organizations/:organizationId/sales/:id/confirm', ({ request }) => {
+        ifMatch = request.headers.get('If-Match')
+        return HttpResponse.json({ id: 'sale-1', version: 2, state: 'confirmado' })
+      }),
+    )
+    await agricultureClient().POST('/api/v1/organizations/{organizationId}/sales/{id}/confirm', {
+      params: { path: { organizationId: 'org-1', id: 'sale-1' }, header: versionedHeaders(newIdempotencyKey(), '"1"') },
+    })
+    expect(ifMatch).toBe('"1"')
   })
 
   it.each([400, 401, 403, 404, 409, 412, 429, 500])('convierte un %i en ApiError con estado, problema y traceId', async (status) => {

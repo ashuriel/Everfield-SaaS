@@ -11,7 +11,7 @@ async function openForm() {
   await signIn('productor.demo')
   const view = renderApp('/o/org-1/registrar/cosecha')
   await screen.findByRole('form', { name: 'Nueva cosecha' })
-  await waitFor(() => expect(screen.getByLabelText(/Unidad del ciclo/)).toHaveValue('cu-parcela-norte-2026'))
+  await waitFor(() => expect(screen.getByLabelText(/Unidad del ciclo/)).toHaveValue('pu-parcela-norte'))
   return view
 }
 

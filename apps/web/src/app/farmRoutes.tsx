@@ -9,6 +9,7 @@ import { InventoryPage } from '../features/inventory/InventoryPage.tsx'
 import { ItemDetailPage } from '../features/inventory/ItemDetailPage.tsx'
 import { NewSalePage } from '../features/sales/NewSalePage.tsx'
 import { SalesPage } from '../features/sales/SalesPage.tsx'
+import { SetupPage } from '../features/setup/SetupPage.tsx'
 
 /** Rutas del recorrido agrícola bajo /o/:organizationId (D6). */
 export const farmRoutes: RouteObject[] = [
@@ -22,4 +23,5 @@ export const farmRoutes: RouteObject[] = [
   { path: 'inventario/:itemId', element: <ItemDetailPage /> },
   { path: 'ventas', element: <SalesPage /> },
   { path: 'ventas/nueva', element: <NewSalePage /> },
+  { path: 'configurar', element: <SetupPage /> },
 ]

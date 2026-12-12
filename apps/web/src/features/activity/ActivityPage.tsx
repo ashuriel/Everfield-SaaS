@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
-import { newIdempotencyKey } from '../../api/client.ts'
 import { isApiError } from '../../api/errors.ts'
 import { useActiveOrganization } from '../../app/organizationContext.ts'
 import { orgPath } from '../../app/paths.ts'
@@ -17,11 +16,11 @@ import { ACTIVITY_TYPE_LABELS } from '../../domain/labels.ts'
 import type { FieldActivityView } from '../../domain/models.ts'
 import { DECIMAL_HINT, parseScaled, toContractDecimal } from '../../lib/decimalInput.ts'
 import { removeDraft } from '../../lib/drafts.ts'
-import { formatQuantity, todayIsoDate, toNumber } from '../../lib/format.ts'
+import { businessInstant, formatQuantity, todayIsoDate } from '../../lib/format.ts'
 import { initialValues, useDraftAutosave } from '../../lib/useDraft.ts'
-import { openCycles, useCycle, useCycles } from '../farm/api.ts'
-import { useInventoryItems } from '../inventory/api.ts'
-import { useCreateActivity } from './api.ts'
+import { openCycles, useCatalog, useCycle, useCycles } from '../farm/api.ts'
+import { availableFrom } from '../inventory/api.ts'
+import { useActivitySupplies, useCreateActivity, type PendingActivity } from './api.ts'
 import styles from './ActivityPage.module.css'
 
 interface ActivityFormValues {
@@ -48,11 +47,12 @@ const TYPE_OPTIONS = (Object.keys(ACTIVITY_TYPE_LABELS) as FieldActivityType[]).
 
 /** Registrar labor (M11, M11b, D14) con insumos. */
 export function ActivityPage() {
-  const { organization, draftScope } = useActiveOrganization()
+  const { organization, draftScope, userId } = useActiveOrganization()
   const cycles = useCycles(organization.id)
-  const items = useInventoryItems(organization.id)
+  const catalog = useCatalog(organization.id)
   const create = useCreateActivity(organization.id)
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey)
+  // Labor creada y pendiente de confirmar: un reintento la confirma en lugar de crear otra.
+  const pending = useRef<PendingActivity | null>(null)
   const [done, setDone] = useState<FieldActivityView | null>(null)
   const [failure, setFailure] = useState<unknown>(null)
   const sending = useRef(false)
@@ -68,7 +68,9 @@ export function ActivityPage() {
   const open = useMemo(() => (cycles.data ? openCycles(cycles.data) : []), [cycles.data])
   const cycleId = watch('cycleId')
   const cycle = useCycle(organization.id, cycleId || undefined)
-  const supplies = useMemo(() => (items.data ?? []).filter((item) => item.itemType !== 'producto_agricola'), [items.data])
+  const farmId = catalog.data?.units.find((row) => row.id === watch('cycleUnitId'))?.farmId
+  const supplyQuery = useActivitySupplies(organization.id, farmId)
+  const supplies = useMemo(() => supplyQuery.data ?? [], [supplyQuery.data])
 
   useEffect(() => {
     const first = open[0]
@@ -83,9 +85,9 @@ export function ActivityPage() {
     if (done) doneRef.current?.focus()
   }, [done])
 
-  if (cycles.isPending || items.isPending) return <PageState kind="loading" loadingLabel="Preparando el formulario…" />
+  if (cycles.isPending || catalog.isPending) return <PageState kind="loading" loadingLabel="Preparando el formulario…" />
   if (cycles.isError) return <ErrorState error={cycles.error} onRetry={() => cycles.refetch()} />
-  if (items.isError) return <ErrorState error={items.error} onRetry={() => items.refetch()} />
+  if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
 
   const header = <PageHeader eyebrow="Registrar" title="Nueva labor" back={{ to: orgPath(organization.id), label: 'Inicio' }} />
   const another = () => {
@@ -138,31 +140,31 @@ export function ActivityPage() {
     setFailure(null)
     try {
       const activity = await create.mutateAsync({
-        idempotencyKey,
+        pending,
         input: {
           activityType: values.activityType as FieldActivityType,
-          cycleUnitId: values.cycleUnitId,
-          performedOn: values.performedOn,
-          responsibleUserId: values.responsibleUserId.trim() || undefined,
+          cycleId: values.cycleId,
+          unitId: values.cycleUnitId,
+          performedAt: businessInstant(values.performedOn),
+          responsibleUserId: values.responsibleUserId.trim() || userId,
           notes: values.notes.trim() || undefined,
           inputs: values.inputs.map((input) => {
             const supply = supplies.find((item) => item.id === input.itemId)!
-            return { itemId: input.itemId, quantity: toContractDecimal(input.quantity), unit: supply.onHand.unit }
+            return { supplyId: input.itemId, quantity: toContractDecimal(input.quantity), unitId: supply.unitId }
           }),
         },
       })
       removeDraft(draftScope, 'labor')
-      setIdempotencyKey(newIdempotencyKey())
       setDone(activity)
     } catch (error) {
       if (isApiError(error) && error.status === 409 && typeof error.problem?.itemId === 'string') {
         const index = values.inputs.findIndex((input) => input.itemId === error.problem?.itemId)
         const supply = supplies.find((item) => item.id === error.problem?.itemId)
-        const available = toNumber(error.problem.available as string | undefined)
+        const available = availableFrom(error.problem)
         if (index >= 0) {
           setError(
             `inputs.${index}.quantity`,
-            { message: `Solo hay ${formatQuantity(available, supply?.onHand.unit ?? '') ?? 'existencias insuficientes'} disponibles.` },
+            { message: `Solo hay ${formatQuantity(available, supply?.unit ?? '') ?? 'existencias insuficientes'} disponibles.` },
             { shouldFocus: true },
           )
         } else {
@@ -221,7 +223,7 @@ export function ActivityPage() {
                   label={`Insumo ${index + 1}`}
                   options={supplies.map((item) => ({
                     value: item.id,
-                    label: `${item.name} · ${item.onHand.value === null ? 'sin saldo' : formatQuantity(item.onHand.value, item.onHand.unit)}`,
+                    label: `${item.name} · ${item.available === null ? 'sin saldo' : formatQuantity(item.available, item.unit)}`,
                   }))}
                   {...register(`inputs.${index}.itemId`, { required: 'Elige el insumo.' })}
                   error={errors.inputs?.[index]?.itemId?.message}
@@ -229,7 +231,7 @@ export function ActivityPage() {
                 <Field
                   label={`Cantidad del insumo ${index + 1}`}
                   type="quantity"
-                  unit={supply?.onHand.unit}
+                  unit={supply?.unit}
                   required
                   {...register(`inputs.${index}.quantity`, {
                     validate: (value) => {

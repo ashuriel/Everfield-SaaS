@@ -122,3 +122,22 @@ export function todayIsoDate(now: Date = new Date()): string {
   const day = String(now.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
+
+/** Zona horaria de negocio de la API (fechas inclusivas en America/Santo_Domingo). */
+export const BUSINESS_TIME_ZONE = 'America/Santo_Domingo'
+
+/** Día civil (YYYY-MM-DD) de un instante de la API, en la zona horaria de negocio. */
+export function civilDate(instant: string | null | undefined): string | null {
+  if (!instant) return null
+  const date = new Date(instant)
+  if (Number.isNaN(date.getTime())) return null
+  return new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+}
+
+/**
+ * Instante que se envía a la API para un día elegido en un formulario. La API rechaza
+ * fechas futuras: hoy se envía como "ahora" y un día anterior, a mediodía de República Dominicana.
+ */
+export function businessInstant(day: string, now: Date = new Date()): string {
+  return day === todayIsoDate(now) ? now.toISOString() : `${day}T12:00:00-04:00`
+}

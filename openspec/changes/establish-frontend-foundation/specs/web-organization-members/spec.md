@@ -32,11 +32,15 @@ La pantalla Miembros SHALL listar con `GET /api/v1/organizations/{organizationId
 
 ### Requirement: Añadir un miembro existente
 
-La pantalla SHALL permitir añadir una membresía indicando el identificador de un usuario existente y su rol, con `POST /api/v1/organizations/{organizationId}/memberships` y el token CSRF, y SHALL explicar que se añade por identificador y que no se envían invitaciones por correo (limitación aceptada del Alpha).
+La pantalla SHALL permitir añadir una membresía indicando el identificador de un usuario existente y su rol (`admin`, `member` o `farm_manager`), con `POST /api/v1/organizations/{organizationId}/memberships` y el token CSRF, y SHALL explicar que se añade por identificador y que no se envían invitaciones por correo (limitación aceptada del Alpha).
 
 #### Scenario: Alta correcta
 - **WHEN** la persona administradora añade `user-2` con rol `member` y la API responde 201
 - **THEN** la membresía aparece en la lista como activa y se muestra una confirmación
+
+#### Scenario: Alta como encargado de finca
+- **WHEN** la persona administradora añade un usuario con el rol "Encargado de finca" y la API en memoria responde 201
+- **THEN** la membresía aparece con ese rol; si la API responde 400 porque no admite el rol, el mensaje aparece junto al campo del rol
 
 #### Scenario: Usuario ya miembro
 - **WHEN** la API responde 409

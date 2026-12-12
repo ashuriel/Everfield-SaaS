@@ -5,9 +5,9 @@ import { defineConfig } from '@playwright/test'
  *
  * - Modo simulado (por defecto): `npm run dev:e2e` por HTTP en el puerto 5180, con MSW
  *   simulando toda la API. No necesita la API ni el certificado.
- * - Modo real (`E2E_API=real`): `npm run dev` por HTTPS en el puerto 5173; identidad,
- *   organizaciones y membresías van a la API (perfil `integration`) y lo agrícola sigue
- *   simulado. Las credenciales llegan por `E2E_USUARIO` y `E2E_CLAVE`, nunca por archivo.
+ * - Modo real (`E2E_API=real`): `npm run dev` por HTTPS en el puerto 5173; toda la API
+ *   (perfil `integration`) es real, después de la configuración inicial de la organización.
+ *   Las credenciales llegan por `E2E_USUARIO` y `E2E_CLAVE`, nunca por archivo.
  *
  * Navegador: `E2E_CANAL` (msedge, chrome…). En Windows se usa Edge por defecto para no
  * descargar Chromium; en otros sistemas, el Chromium de Playwright (`npx playwright install chromium`).

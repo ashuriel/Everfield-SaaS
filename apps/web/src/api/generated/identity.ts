@@ -194,18 +194,22 @@ export type components = {
             id: string;
             userId: string;
             /** @enum {string} */
-            role: "admin" | "member";
+            role: "admin" | "member" | "farm_manager";
             active: boolean;
         };
         AddMembershipRequest: {
+            /** @description Identificador de usuario existente y activo. */
             userId: string;
-            /** @enum {string} */
-            role: "admin" | "member";
+            role: components["schemas"]["AssignableRole"];
         };
         ChangeMembershipRoleRequest: {
-            /** @enum {string} */
-            role: "admin" | "member";
+            role: components["schemas"]["AssignableRole"];
         };
+        /**
+         * @description PostgreSQL admite admin y member. Solo la demo admite farm_manager. En PostgreSQL asignar farm_manager devuelve 400.
+         * @enum {string}
+         */
+        AssignableRole: "admin" | "member" | "farm_manager";
         CsrfToken: {
             token: string;
         };
@@ -221,7 +225,7 @@ export type components = {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "admin" | "member";
+            role: "admin" | "member" | "farm_manager";
         };
         ProblemDetails: {
             type?: string;
@@ -236,7 +240,7 @@ export type components = {
         };
     };
     responses: {
-        /** @description La operación entró en conflicto con un cambio concurrente. */
+        /** @description Conflicto con un cambio concurrente en el perfil PostgreSQL. */
         ConcurrentChange: {
             headers: {
                 [name: string]: unknown;

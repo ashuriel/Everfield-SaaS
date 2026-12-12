@@ -1,5 +1,4 @@
 import { HttpResponse } from 'msw'
-import type { MockMode } from './types.ts'
 
 /** Raíz de la API simulada: mismas rutas relativas que usa el cliente. */
 export const API = '/api/v1'
@@ -62,10 +61,7 @@ export function noContent() {
   return new HttpResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
 }
 
-/**
- * Tokens CSRF emitidos por la simulación completa. En el modo `farm` el token lo
- * emite la API real y la simulación solo comprueba que la cabecera esté presente.
- */
+/** Tokens CSRF emitidos por la simulación completa (modo `all`). */
 const issuedCsrfTokens = new Set<string>()
 
 export function issueCsrfToken(): string {
@@ -78,10 +74,9 @@ export function resetCsrfTokens(): void {
   issuedCsrfTokens.clear()
 }
 
-export function hasValidCsrf(request: Request, mode: MockMode): boolean {
+export function hasValidCsrf(request: Request): boolean {
   const token = request.headers.get('X-CSRF-Token')?.trim()
-  if (!token) return false
-  return mode === 'farm' || issuedCsrfTokens.has(token)
+  return Boolean(token && issuedCsrfTokens.has(token))
 }
 
 export function csrfProblem() {

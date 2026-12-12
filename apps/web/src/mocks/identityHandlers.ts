@@ -47,7 +47,7 @@ export function identityHandlers() {
     http.get(`${API}/identity/csrf`, () => json({ token: issueCsrfToken() })),
 
     http.post(`${API}/identity/login`, async ({ request }) => {
-      if (!hasValidCsrf(request, 'all')) return csrfProblem()
+      if (!hasValidCsrf(request)) return csrfProblem()
       const body = await readBody<{ username: string; password: string }>(request)
       const result = login(body?.username, body?.password)
       if (result.ok) return noContent()
@@ -68,7 +68,7 @@ export function identityHandlers() {
 
     http.post(`${API}/identity/logout`, ({ request }) => {
       if (!sessionUserId()) return problem(401)
-      if (!hasValidCsrf(request, 'all')) return csrfProblem()
+      if (!hasValidCsrf(request)) return csrfProblem()
       logout()
       return noContent()
     }),
@@ -94,7 +94,7 @@ export function identityHandlers() {
       const organizationId = String(params.organizationId)
       const denied = adminGuard(organizationId)
       if (denied) return denied
-      if (!hasValidCsrf(request, 'all')) return csrfProblem()
+      if (!hasValidCsrf(request)) return csrfProblem()
       const body = await readBody<{ userId: string; role: string }>(request)
       return membershipResponse(addMembership(organizationId, body?.userId, body?.role), organizationId)
     }),
@@ -111,7 +111,7 @@ export function identityHandlers() {
       const organizationId = String(params.organizationId)
       const denied = adminGuard(organizationId)
       if (denied) return denied
-      if (!hasValidCsrf(request, 'all')) return csrfProblem()
+      if (!hasValidCsrf(request)) return csrfProblem()
       const body = await readBody<{ role: string }>(request)
       return membershipResponse(changeRole(organizationId, String(params.membershipId), body?.role), organizationId)
     }),
@@ -120,7 +120,7 @@ export function identityHandlers() {
       const organizationId = String(params.organizationId)
       const denied = adminGuard(organizationId)
       if (denied) return denied
-      if (!hasValidCsrf(request, 'all')) return csrfProblem()
+      if (!hasValidCsrf(request)) return csrfProblem()
       return membershipResponse(deactivateMembership(organizationId, String(params.membershipId)), organizationId)
     }),
   ]
