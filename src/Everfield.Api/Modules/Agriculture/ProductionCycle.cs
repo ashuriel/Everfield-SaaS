@@ -19,16 +19,18 @@ internal sealed class ProductionCycle(Guid id, CyclePlan plan, string actor, Dat
     }
 
     // KAN-23 §5.1. Filter destinations before returning the list to the client.
-    internal string[] Destinations(bool canReopen) => State switch
+    internal string[] Destinations(bool canReopen) => Destinations(State, Plan.ExpectsHarvest, canReopen);
+
+    internal static string[] Destinations(string state, bool expectsHarvest, bool canReopen) => state switch
     {
         "borrador" => ["planificado", "cancelado"],
         "planificado" => ["borrador", "programado", "activo", "cancelado"],
         "programado" => ["planificado", "activo", "cancelado"],
-        "activo" when Plan.ExpectsHarvest => ["en_cosecha", "cosechado", "suspendido", "cancelado"],
+        "activo" when expectsHarvest => ["en_cosecha", "cosechado", "suspendido", "cancelado"],
         "activo" => ["suspendido", "cerrado", "cancelado"],
         "en_cosecha" => ["cosechado", "suspendido", "cancelado"],
         "cosechado" => ["cerrado"],
-        "suspendido" when Plan.ExpectsHarvest => ["activo", "en_cosecha", "cancelado"],
+        "suspendido" when expectsHarvest => ["activo", "en_cosecha", "cancelado"],
         "suspendido" => ["activo", "cancelado"],
         "cerrado" when canReopen => ["archivado", "activo"],
         "cerrado" => ["archivado"],
@@ -123,7 +125,17 @@ internal sealed partial class AgriculturalOperations
         return TypedResults.Ok(Response(cycle));
     }
 
-    private IResult? ValidateUnits(CyclePlan plan, bool activating)
+    private IResult? ValidateUnits(CyclePlan plan, bool activating) =>
+        ValidateCycleUnits(plan, activating,
+            id => data.Units.TryGetValue(id, out var row) && VisibleFarm(row.FarmId)
+                ? (row.Unit.Data, data.Farms[row.FarmId].Data.Active) : null,
+            id => data.Crops.GetValueOrDefault(id)?.Data,
+            id => data.Varieties.TryGetValue(id, out var row) ? (row.CropId, row.Variety.Data.Active) : null,
+            Measure);
+
+    internal static IResult? ValidateCycleUnits(CyclePlan plan, bool activating,
+        Func<Guid, (ProductionUnit Unit, bool FarmActive)?> findUnit, Func<Guid, Crop?> findCrop,
+        Func<Guid, (Guid CropId, bool Active)?> findVariety, Func<Guid, Measurement?> measure)
     {
         if (plan.Units is not { Length: > 0 }) return Invalid("units", "Selecciona al menos una unidad.");
         HashSet<Guid> units = [];
@@ -132,8 +144,8 @@ internal sealed partial class AgriculturalOperations
             var link = plan.Units[i];
             var key = $"units[{i}]";
             if (link is null || !units.Add(link.UnitId)) return Invalid(key, "Indica una unidad sin repetirla.");
-            if (!data.Units.TryGetValue(link.UnitId, out var row) || !VisibleFarm(row.FarmId)) return Missing();
-            if (!row.Unit.Data.Active || !data.Farms[row.FarmId].Data.Active)
+            if (findUnit(link.UnitId) is not { } row) return Missing();
+            if (!row.Unit.Active || !row.FarmActive)
                 return Invalid(key, "Se requiere una finca y una unidad activas.");
             if (link.Crops is null || (activating && link.Crops.Length == 0))
                 return Invalid(key + ".crops", "Indica los cultivos de la unidad.");
@@ -144,21 +156,24 @@ internal sealed partial class AgriculturalOperations
                 var field = $"{key}.crops[{j}]";
                 if (planting is null || !plantings.Add((planting.CropId, planting.VarietyId)))
                     return Invalid(field, "Indica un cultivo y variedad sin repetirlos.");
-                if (ValidatePlanting(planting, row.Unit.Data, field, activating, plan.ExpectsHarvest) is { } error)
+                if (ValidatePlanting(planting, row.Unit, field, activating, plan.ExpectsHarvest,
+                    findCrop, findVariety, measure) is { } error)
                     return error;
             }
         }
         return null;
     }
 
-    private IResult? ValidatePlanting(Planting p, ProductionUnit unit, string key, bool activating, bool expectsHarvest)
+    private static IResult? ValidatePlanting(Planting p, ProductionUnit unit, string key, bool activating,
+        bool expectsHarvest, Func<Guid, Crop?> findCrop, Func<Guid, (Guid CropId, bool Active)?> findVariety,
+        Func<Guid, Measurement?> measure)
     {
-        if (!data.Crops.TryGetValue(p.CropId, out var crop)) return Missing();
-        if (!crop.Data.Active) return Invalid(key + ".cropId", "Selecciona un cultivo activo.");
+        if (findCrop(p.CropId) is not { } crop) return Missing();
+        if (!crop.Active) return Invalid(key + ".cropId", "Selecciona un cultivo activo.");
         if (p.VarietyId is Guid varietyId)
         {
-            if (!data.Varieties.TryGetValue(varietyId, out var row)) return Missing();
-            if (row.CropId != p.CropId || !row.Variety.Data.Active)
+            if (findVariety(varietyId) is not { } row) return Missing();
+            if (row.CropId != p.CropId || !row.Active)
                 return Invalid(key + ".varietyId", "Selecciona una variedad activa del cultivo.");
         }
         if (activating && !p.EstablishmentDate.HasValue)
@@ -171,9 +186,10 @@ internal sealed partial class AgriculturalOperations
         if (p.PlantsPerM2 is decimal density && (density <= 0 || !FitsNumeric(density)))
             return Invalid(key + ".plantsPerM2", "La densidad debe ser positiva.");
         if (p.EstimatedYield is { } yield && (yield.Value < 0 || !FitsNumeric(yield.Value) ||
-            Measure(yield.UnitId)?.Dimension != Measure(crop.Data.ProductionUnitId)?.Dimension))
+            measure(yield.UnitId) is not { } yieldMeasure ||
+            yieldMeasure.Dimension != measure(crop.ProductionUnitId)?.Dimension))
             return Invalid(key + ".estimatedYield", "Indica un rendimiento compatible con el cultivo.");
-        if (p.Area is { } area && !ValidArea(area))
+        if (p.Area is { } area && (area.Value <= 0 || !FitsNumeric(area.Value) || measure(area.UnitId)?.Dimension != "area"))
             return Invalid(key + ".area", "Indica una superficie positiva con su unidad de área.");
         if (p.Fraction is decimal fraction)
         {
@@ -182,9 +198,9 @@ internal sealed partial class AgriculturalOperations
             // Intercropping may exceed 100% in aggregate. Check each assignment in its own unit.
             if (unit.Area is { } total && p.Area is { } assigned)
             {
-                var source = Measure(total.UnitId)!;
-                var target = Measure(assigned.UnitId)!;
-                var expected = total.Value * fraction * source.Numerator / source.Denominator
+                var source = measure(total.UnitId);
+                var target = measure(assigned.UnitId)!;
+                var expected = total.Value * fraction * source?.Numerator / source?.Denominator
                     * target.Denominator / target.Numerator;
                 if (expected is null || decimal.Round(expected.Value, 4, MidpointRounding.AwayFromZero) != assigned.Value)
                     return Invalid(key + ".fraction", "La fracción no coincide con el área asignada.");

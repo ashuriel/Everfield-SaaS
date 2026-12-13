@@ -58,6 +58,17 @@ internal static partial class AgricultureEndpoints
             service.ReadCropsAsync(http, organizationId, cropId, null)).Read<Resource<Crop>>("getCrop");
         crops.MapPost("", (HttpContext http, string organizationId, Crop body, PostgresAgriculturalFarms service) =>
             service.CreateCropAsync(http, organizationId, body)).Write<Resource<Crop>>("createCrop", 201);
+        var cycles = group.MapGroup("/cycles");
+        cycles.MapGet("", (HttpContext http, string organizationId, Guid? farmId, string? state, PostgresAgriculturalFarms service) =>
+            service.ReadCyclesAsync(http, organizationId, farmId, state)).Read<CycleResponse[]>("listCycles");
+        cycles.MapGet("/{cycleId:guid}", (HttpContext http, string organizationId, Guid cycleId, PostgresAgriculturalFarms service) =>
+            service.ReadCyclesAsync(http, organizationId, cycleId: cycleId)).Read<CycleResponse>("getCycle");
+        cycles.MapGet("/{cycleId:guid}/events", (HttpContext http, string organizationId, Guid cycleId, PostgresAgriculturalFarms service) =>
+            service.ReadCyclesAsync(http, organizationId, cycleId: cycleId, history: true)).Read<CycleEvent[]>("listCycleEvents");
+        cycles.MapPost("", (HttpContext http, string organizationId, CyclePlan body, PostgresAgriculturalFarms service) =>
+            service.CreateCycleAsync(http, organizationId, body)).Write<CycleResponse>("createCycle", 201);
+        cycles.MapPost("/{cycleId:guid}/transitions", (HttpContext http, string organizationId, Guid cycleId, Transition body, PostgresAgriculturalFarms service) =>
+            service.ChangeCycleStateAsync(http, organizationId, cycleId, body)).Write<CycleResponse>("transitionCycle");
         var scopes = group.MapGroup("/memberships/{membershipId}/farm-scopes");
         scopes.MapGet("", (HttpContext http, string organizationId, string membershipId, PostgresFarmScopes service) =>
             service.ExecuteAsync(http, organizationId, membershipId, null)).Read<FarmScopes>("getFarmScopes");

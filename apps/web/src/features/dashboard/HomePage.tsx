@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { isApiError } from '../../api/errors.ts'
 import { useActiveOrganization } from '../../app/organizationContext.ts'
 import { orgPath } from '../../app/paths.ts'
 import { ErrorState } from '../../components/ErrorState.tsx'
@@ -23,6 +24,20 @@ export function HomePage() {
 
   // Se espera también a los ciclos para no pintar el Inicio en dos tiempos.
   if (dashboard.isPending || cycles.isPending) return <PageState kind="loading" loadingLabel="Cargando el inicio…" />
+  if (dashboard.isError && isApiError(dashboard.error) && dashboard.error.status === 404) {
+    return (
+      <PageState
+        kind="empty"
+        title="Panel no disponible"
+        description="Puedes continuar con la configuración de la finca, las unidades productivas y los cultivos."
+        action={
+          <Link to={orgPath(organization.id, 'configurar')} className="app-button-link" data-variant="primary">
+            Abrir la configuración
+          </Link>
+        }
+      />
+    )
+  }
   if (dashboard.isError) return <ErrorState error={dashboard.error} onRetry={() => dashboard.refetch()} retrying={dashboard.isFetching} />
 
   const { activeCycle, indicators } = dashboard.data

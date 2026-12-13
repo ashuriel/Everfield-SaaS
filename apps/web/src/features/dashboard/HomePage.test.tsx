@@ -1,11 +1,20 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
 import { renderApp } from '../../test/renderApp.tsx'
 import { setupMockApi, signIn } from '../../test/mockApi.ts'
 
-setupMockApi('all')
+const server = setupMockApi('all')
 
 describe('Inicio', () => {
+  it('permite volver a la configuración cuando el panel no está habilitado', async () => {
+    server.use(http.get('*/api/v1/organizations/org-1/dashboard', () => new HttpResponse(null, { status: 404 })))
+    await signIn('productor.demo')
+    renderApp('/o/org-1')
+    const link = await screen.findByRole('link', { name: 'Abrir la configuración' })
+    expect(link).toHaveAttribute('href', '/o/org-1/configurar')
+    expect(screen.getByText('Panel no disponible')).toBeInTheDocument()
+  })
   it('muestra el ciclo activo y las cifras del panel con fórmula', async () => {
     await signIn('productor.demo')
     renderApp('/o/org-1')

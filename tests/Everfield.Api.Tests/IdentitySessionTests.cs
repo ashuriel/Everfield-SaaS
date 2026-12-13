@@ -147,6 +147,10 @@ public sealed class IdentitySessionTests
             Assert.Equal(HttpStatusCode.OK, persistedSetup.StatusCode);
             Assert.True((await persistedSetup.Content.ReadFromJsonAsync<JsonElement>())
                 .GetProperty("canRegisterActivities").GetBoolean());
+            using var persistedCycles = await GetOrganizationsAsync(reloaded, $"/{setupOrganization}/cycles?state=activo", cookie);
+            Assert.Equal(HttpStatusCode.OK, persistedCycles.StatusCode);
+            Assert.Equal("activo", Assert.Single((await persistedCycles.Content.ReadFromJsonAsync<JsonElement>())
+                .EnumerateArray()).GetProperty("state").GetString());
         }
         clock.Now = clock.Now.AddHours(8);
         using var expired = await SendAsync(browser, HttpMethod.Get, "/session", cookie);
@@ -276,6 +280,50 @@ public sealed class IdentitySessionTests
         using var createdCrop = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/crops", alice, cropBody);
         Assert.Equal(HttpStatusCode.Created, createdCrop.StatusCode);
         var cropId = (await createdCrop.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var cyclePath = $"/{orgA}/cycles";
+        var cycleBody = new
+        {
+            code = "ciclo_qa", name = "Ciclo QA", expectsHarvest = true,
+            units = new[] { new
+            {
+                unitId, crops = new[] { new
+                {
+                    cropId, establishmentDate = "2026-12-01", method = "siembra_directa",
+                    estimatedHarvestDate = "2027-03-01"
+                } }
+            } }
+        };
+        using var foreignUnitCycle = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgB}/cycles", colleague, cycleBody);
+        Assert.Equal(HttpStatusCode.NotFound, foreignUnitCycle.StatusCode);
+        using var createdCycle = await SendOrganizationAsync(browser, HttpMethod.Post, cyclePath, alice, cycleBody);
+        Assert.Equal(HttpStatusCode.Created, createdCycle.StatusCode);
+        var draft = await createdCycle.Content.ReadFromJsonAsync<JsonElement>();
+        var cycleId = draft.GetProperty("id").GetGuid();
+        Assert.Equal("borrador", draft.GetProperty("state").GetString());
+        var transitionPath = $"{cyclePath}/{cycleId}/transitions";
+        using var plannedCycle = await SendOrganizationAsync(browser, HttpMethod.Post, transitionPath, alice,
+            new { version = 1, target = "planificado" });
+        Assert.Equal(HttpStatusCode.OK, plannedCycle.StatusCode);
+        using var staleCycle = await SendOrganizationAsync(browser, HttpMethod.Post, transitionPath, alice,
+            new { version = 1, target = "activo" });
+        Assert.Equal(HttpStatusCode.Conflict, staleCycle.StatusCode);
+        using var activeCycle = await SendOrganizationAsync(browser, HttpMethod.Post, transitionPath, alice,
+            new { version = 2, target = "activo" });
+        Assert.Equal(HttpStatusCode.OK, activeCycle.StatusCode);
+        Assert.Equal("activo", (await activeCycle.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("state").GetString());
+        using var cycleList = await GetOrganizationsAsync(browser, $"/{orgA}/cycles?farmId={farmId}", alice);
+        Assert.Equal(HttpStatusCode.OK, cycleList.StatusCode);
+        var cycle = Assert.Single((await cycleList.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+        Assert.Equal(cycleId, cycle.GetProperty("id").GetGuid());
+        var cycleUnit = Assert.Single(cycle.GetProperty("data").GetProperty("units").EnumerateArray());
+        Assert.Equal(unitId, cycleUnit.GetProperty("unitId").GetGuid());
+        Assert.Equal(cropId, Assert.Single(cycleUnit.GetProperty("crops").EnumerateArray()).GetProperty("cropId").GetGuid());
+        using var cycleEvents = await GetOrganizationsAsync(browser, $"/{orgA}/cycles/{cycleId}/events", alice);
+        Assert.Equal(HttpStatusCode.OK, cycleEvents.StatusCode);
+        Assert.Equal(new[] { "borrador", "planificado", "activo" }, (await cycleEvents.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray().Select(row => row.GetProperty("target").GetString()));
+        using var foreignCycle = await GetOrganizationsAsync(browser, $"/{orgB}/cycles/{cycleId}", colleague);
+        Assert.Equal(HttpStatusCode.NotFound, foreignCycle.StatusCode);
         using var foundCrop = await GetOrganizationsAsync(browser, $"/{orgA}/crops?search=TOMATE", alice);
         Assert.Equal(HttpStatusCode.OK, foundCrop.StatusCode);
         Assert.Equal(cropId, Assert.Single((await foundCrop.Content.ReadFromJsonAsync<JsonElement>())
