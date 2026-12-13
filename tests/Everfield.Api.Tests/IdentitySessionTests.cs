@@ -226,6 +226,7 @@ public sealed class IdentitySessionTests
         using var createB = await SendOrganizationAsync(browser, HttpMethod.Post, "", colleague, new { name = "B" });
         Assert.Equal(HttpStatusCode.Created, createB.StatusCode);
         var orgB = (await createB.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        await VerifyPersistentBuyersAsync(browser, orgA!, orgB!, alice, colleague);
         using var outside = await GetOrganizationsAsync(browser, $"/{orgB}", alice);
         Assert.Equal(HttpStatusCode.NotFound, outside.StatusCode);
         using var addToB = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgB}/memberships", colleague,
@@ -285,6 +286,7 @@ public sealed class IdentitySessionTests
         using var createdCrop = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/crops", alice, cropBody);
         Assert.Equal(HttpStatusCode.Created, createdCrop.StatusCode);
         var cropId = (await createdCrop.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        await VerifyPersistentInventoryAsync(browser, owner, Guid.Parse(orgA!), Guid.Parse(orgB!), alice, colleague, aliceId, farmId, kg);
         var cyclePath = $"/{orgA}/cycles";
         var cycleBody = new
         {
@@ -432,6 +434,104 @@ public sealed class IdentitySessionTests
         var actions = Assert.IsType<string>(await audit.ExecuteScalarAsync()).Split(',');
         Assert.Equal(new[] {"cambio_rol", "creado", "desactivado"}, actions.Order(StringComparer.Ordinal));
         return orgA!;
+    }
+
+    private static async Task VerifyPersistentBuyersAsync(HttpClient browser, string orgA, string orgB,
+        string alice, string colleague)
+    {
+        var path = $"/api/v1/organizations/{orgA}/buyers";
+        var buyer = new { code = "mercado_qa", name = "Mercado QA", type = "minorista", active = true };
+        const string key = "buy-qa-retry-key";
+        using var created = await WriteBuyerAsync(HttpMethod.Post, path, buyer, "Idempotency-Key", key);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal("\"1\"", created.Headers.ETag?.Tag);
+        using var replay = await WriteBuyerAsync(HttpMethod.Post, path, buyer, "Idempotency-Key", key);
+        Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        Assert.Equal(id, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
+        Assert.Equal(created.Headers.Location, replay.Headers.Location);
+        using var reused = await WriteBuyerAsync(HttpMethod.Post, path, buyer with { name = "Otro" }, "Idempotency-Key", key);
+        Assert.Equal(HttpStatusCode.Conflict, reused.StatusCode);
+        using var foreign = await GetOrganizationsAsync(browser, $"/{orgB}/buyers/{id}", colleague);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using var deactivated = await WriteBuyerAsync(HttpMethod.Put, $"{path}/{id}", buyer with { active = false }, "If-Match", "\"1\"");
+        Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode);
+        Assert.Equal("\"2\"", deactivated.Headers.ETag?.Tag);
+        using var stale = await WriteBuyerAsync(HttpMethod.Put, $"{path}/{id}", buyer, "If-Match", "\"1\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+        using var list = await GetOrganizationsAsync(browser, $"/{orgA}/buyers?active=true", alice);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Empty((await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+
+        async Task<HttpResponseMessage> WriteBuyerAsync(HttpMethod method, string url, object body, string header, string value)
+        {
+            using var csrf = await SendAsync(browser, HttpMethod.Get, "/csrf", alice);
+            var (cookie, token) = await ReadCsrfAsync(csrf);
+            using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
+            request.Headers.Add("Cookie", alice + "; " + cookie);
+            request.Headers.Add("X-CSRF-Token", token);
+            request.Headers.Add(header, value);
+            return await browser.SendAsync(request);
+        }
+    }
+
+    private static async Task VerifyPersistentInventoryAsync(HttpClient browser, NpgsqlConnection owner,
+        Guid orgA, Guid orgB, string alice, string colleague, Guid actor, Guid farm, Guid measure)
+    {
+        using var locations = await GetOrganizationsAsync(browser, $"/{orgA}/inventory/locations?farmId={farm}", alice);
+        Assert.Equal(HttpStatusCode.OK, locations.StatusCode);
+        Assert.Equal("Principal", Assert.Single((await locations.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()).GetProperty("data").GetProperty("name").GetString());
+        var itemBody = new { sku = "INSUMO-QA", name = "Insumo QA", type = "insumo", category = "general", unitId = measure };
+        var itemPath = $"/api/v1/organizations/{orgA}/inventory/items";
+        using var created = await CreateItemAsync();
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var itemId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var replay = await CreateItemAsync();
+        Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        Assert.Equal(itemId, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
+        await using var seed = new NpgsqlCommand("""
+            WITH location AS (
+                INSERT INTO public.ubicaciones_inventario (organizacion_id, finca_id, codigo, nombre, creado_por_usuario_id)
+                VALUES (@org, @farm, 'almacen_qa', 'Almacén QA', @actor) RETURNING id
+            )
+            INSERT INTO public.saldos_inventario
+                (organizacion_id, articulo_catalogo_id, ubicacion_id, unidad_medida_id, cantidad_existencia, cantidad_reservada)
+            SELECT @org, @item, location.id, @measure, 10, 3 FROM location;
+            """, owner);
+        seed.Parameters.AddWithValue("org", orgA);
+        seed.Parameters.AddWithValue("farm", farm);
+        seed.Parameters.AddWithValue("actor", actor);
+        seed.Parameters.AddWithValue("measure", measure);
+        seed.Parameters.AddWithValue("item", itemId);
+        await seed.ExecuteNonQueryAsync();
+
+        using var items = await GetOrganizationsAsync(browser, $"/{orgA}/inventory/items", alice);
+        Assert.Equal(HttpStatusCode.OK, items.StatusCode);
+        var item = Assert.Single((await items.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+        Assert.Equal("INSUMO-QA", item.GetProperty("data").GetProperty("sku").GetString());
+        using var balances = await GetOrganizationsAsync(browser, $"/{orgA}/inventory/balances?farmId={farm}", alice);
+        Assert.Equal(HttpStatusCode.OK, balances.StatusCode);
+        var balance = Assert.Single((await balances.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+        Assert.Equal(7, balance.GetProperty("available").GetDecimal());
+        var location = balance.GetProperty("locationId").GetGuid();
+        using var readLocation = await GetOrganizationsAsync(browser, $"/{orgA}/inventory/locations/{location}", alice);
+        Assert.Equal(HttpStatusCode.OK, readLocation.StatusCode);
+        using var outsideLocation = await GetOrganizationsAsync(browser, $"/{orgB}/inventory/locations/{location}", colleague);
+        Assert.Equal(HttpStatusCode.NotFound, outsideLocation.StatusCode);
+        using var outsideBalance = await GetOrganizationsAsync(browser, $"/{orgB}/inventory/balances?farmId={farm}", colleague);
+        Assert.Equal(HttpStatusCode.NotFound, outsideBalance.StatusCode);
+
+        async Task<HttpResponseMessage> CreateItemAsync()
+        {
+            using var csrf = await SendAsync(browser, HttpMethod.Get, "/csrf", alice);
+            var (cookie, token) = await ReadCsrfAsync(csrf);
+            using var request = new HttpRequestMessage(HttpMethod.Post, itemPath) { Content = JsonContent.Create(itemBody) };
+            request.Headers.Add("Cookie", alice + "; " + cookie);
+            request.Headers.Add("X-CSRF-Token", token);
+            request.Headers.Add("Idempotency-Key", "stock-item-qa-replay");
+            return await browser.SendAsync(request);
+        }
     }
 
     private static async Task<WebApplication> StartPostgresIdentityAsync(

@@ -86,6 +86,30 @@ internal static partial class AgricultureEndpoints
             service.ExecuteAsync(http, organizationId, membershipId, null)).Read<FarmScopes>("getFarmScopes");
         scopes.MapPut("", (HttpContext http, string organizationId, string membershipId, FarmScopes body, PostgresFarmScopes service) =>
             service.ExecuteAsync(http, organizationId, membershipId, body)).Write<FarmScopes>("replaceFarmScopes");
+        var buyers = group.MapGroup("/buyers");
+        buyers.MapGet("", (HttpContext http, string organizationId, string? search, bool? active, PostgresAgriculturalFarms service) =>
+            service.ReadBuyersAsync(http, organizationId, null, search, active)).Read<Resource<Buyer>[]>("listBuyers");
+        buyers.MapGet("/{id:guid}", (HttpContext http, string organizationId, Guid id, PostgresAgriculturalFarms service) =>
+            service.ReadBuyersAsync(http, organizationId, id)).Read<Resource<Buyer>>("getBuyer").Headers();
+        buyers.MapPost("", (HttpContext http, string organizationId, Buyer body, PostgresAgriculturalFarms service) =>
+            service.WriteBuyerAsync(http, organizationId, null, body)).Write<Resource<Buyer>>("createBuyer", 201).Headers(key: true);
+        buyers.MapPut("/{id:guid}", (HttpContext http, string organizationId, Guid id, Buyer body, PostgresAgriculturalFarms service) =>
+            service.WriteBuyerAsync(http, organizationId, id, body)).Write<Resource<Buyer>>("updateBuyer").Headers(match: true);
+        var inventory = group.MapGroup("/inventory");
+        inventory.MapGet("/items", (HttpContext http, string organizationId, PostgresAgriculturalFarms service) =>
+            service.ReadInventoryItemsAsync(http, organizationId, null)).Read<Resource<InventoryItem>[]>("listItems");
+        inventory.MapGet("/items/{id:guid}", (HttpContext http, string organizationId, Guid id, PostgresAgriculturalFarms service) =>
+            service.ReadInventoryItemsAsync(http, organizationId, id)).Read<Resource<InventoryItem>>("getItem").Headers();
+        inventory.MapPost("/items", (HttpContext http, string organizationId, InventoryItem body, PostgresAgriculturalFarms service) =>
+            service.CreateInventoryItemAsync(http, organizationId, body)).Write<Resource<InventoryItem>>("createItem", 201).Headers(key: true);
+        inventory.MapGet("/locations", (HttpContext http, string organizationId, Guid? farmId, PostgresAgriculturalFarms service) =>
+            service.ReadInventoryLocationsAsync(http, organizationId, farmId, null)).Read<Resource<StockLocation>[]>("listLocations");
+        inventory.MapGet("/locations/{id:guid}", (HttpContext http, string organizationId, Guid id, PostgresAgriculturalFarms service) =>
+            service.ReadInventoryLocationsAsync(http, organizationId, null, id)).Read<Resource<StockLocation>>("getLocation").Headers();
+        inventory.MapGet("/balances", (HttpContext http, string organizationId, Guid? farmId, Guid? itemId,
+            Guid? locationId, Guid? lotId, PostgresAgriculturalFarms service) =>
+            service.ReadStockBalancesAsync(http, organizationId, farmId, itemId, locationId, lotId))
+            .Read<StockBalance[]>("listStockBalances");
     }
 
     internal static void Map(IEndpointRouteBuilder routes)

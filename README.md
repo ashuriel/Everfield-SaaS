@@ -91,8 +91,8 @@ comando. El modo persistente habilita las rutas de identidad y usa
 habilitado requieren un flujo de segundo factor y no pueden iniciar sesión
 mediante este flujo de contraseña.
 
-Para usar la configuración agrícola en este perfil, aplicar las migraciones
-hasta `20261212160000_ProvisionOrganizationMeasures`. OpenAPI generado en
+Para usar los flujos agrícolas persistentes, aplicar las migraciones hasta
+`20261212180000_ProvisionFarmStockLocations`. OpenAPI generado en
 Development muestra las consultas de configuración y unidades de medida,
 las altas y consultas de fincas, unidades productivas y cultivos, y las
 operaciones de alcance por finca. Para una organización nueva, el catálogo de
