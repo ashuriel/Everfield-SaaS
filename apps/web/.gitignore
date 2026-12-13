@@ -1,0 +1,28 @@
+# Dependencias y compilación
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Certificado local de desarrollo (exportado con dotnet dev-certs)
+.cert/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Variables locales con credenciales (nunca se versionan)
+.env.local
+.env.*.local
+
+# El .gitignore de la raíz ignora *.e2e (artefactos de Visual Studio);
+# .env.e2e solo define el modo de simulación y sí se versiona.
+!.env.e2e
+
+# Editores y sistema
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.log

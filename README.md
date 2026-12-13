@@ -20,7 +20,7 @@ solo en Development y refleja las rutas habilitadas al arrancar.
 | --- | --- | --- |
 | Sin identidad configurada | `GET /api/v1/status` | Documento del host |
 | [Demo HTTPS en memoria](#integración-local-de-identidad-y-organizaciones) | Estado, sesión, organizaciones de prueba, membresías y agricultura | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y [agricultura](docs/openapi/agriculture.v1.json) |
-| [PostgreSQL](#probar-identidad-persistente) | Estado, sesión, organizaciones, membresías, consulta de fincas y consulta y reemplazo de sus alcances | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y las operaciones de fincas y alcances del [contrato agrícola](docs/openapi/agriculture.v1.json) |
+| [PostgreSQL](#probar-identidad-persistente) | Estado, sesión, organizaciones, membresías, configuración, unidades de medida, consulta y alta de fincas, unidades productivas y cultivos, y gestión de alcances | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y las operaciones habilitadas del [contrato agrícola](docs/openapi/agriculture.v1.json) |
 
 Al importar el YAML de identidad, usa como servidor la URL del host con
 `/api/v1`. Para el JSON agrícola usa la raíz del host, pues las rutas ya
@@ -91,10 +91,12 @@ comando. El modo persistente habilita las rutas de identidad y usa
 habilitado requieren un flujo de segundo factor y no pueden iniciar sesión
 mediante este flujo de contraseña.
 
-Para consultar fincas y gestionar alcances en este perfil, aplicar antes las
-migraciones agrícolas, incluida `20261212150000_FarmScopeAudit`. OpenAPI
-generado en Development muestra las cuatro operaciones persistentes:
-`listFarms`, `getFarm`, `getFarmScopes` y `replaceFarmScopes`. La asignación
+Para usar la configuración agrícola en este perfil, aplicar las migraciones
+hasta `20261212160000_ProvisionOrganizationMeasures`. OpenAPI generado en
+Development muestra las consultas de configuración y unidades de medida,
+las altas y consultas de fincas, unidades productivas y cultivos, y las
+operaciones de alcance por finca. Para una organización nueva, el catálogo de
+medidas se aprovisiona al crearla. La asignación
 del rol `farm_manager` desde la API de identidad aún está limitada a la demo.
 
 Para volver al modo de demostración en memoria, quitar

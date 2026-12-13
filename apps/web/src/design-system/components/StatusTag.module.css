@@ -1,0 +1,45 @@
+/* Sello de estado: 14 px en negrita, mayúsculas y minúsculas normales, borde fino (D18). */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 2px var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.success {
+  color: var(--color-feedback-success-fg);
+  background: var(--color-feedback-success-bg);
+}
+
+.warning {
+  color: var(--color-feedback-warning-fg);
+  background: var(--color-feedback-warning-bg);
+}
+
+.error {
+  color: var(--color-feedback-error-fg);
+  background: var(--color-feedback-error-bg);
+}
+
+.neutral {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-muted);
+}
+
+.earth {
+  color: var(--color-text-brand);
+  background: var(--color-bg-muted);
+}
+
+.brand {
+  color: var(--color-text-inverse);
+  background: var(--color-bg-brand-strong);
+  border-color: var(--color-bg-brand-strong);
+}

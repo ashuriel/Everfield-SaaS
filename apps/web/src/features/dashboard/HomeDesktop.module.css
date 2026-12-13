@@ -1,0 +1,283 @@
+/* Inicio de escritorio (D16). Solo se monta desde 1024 px. */
+.band {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-dark);
+  color: var(--color-text-inverse);
+}
+
+.bandText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 46rem;
+}
+
+.greeting {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.summary {
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  color: var(--color-text-on-dark-muted);
+}
+
+.cycleLine {
+  color: var(--color-text-on-dark-muted);
+}
+
+.cycleLine strong {
+  color: var(--color-text-inverse);
+}
+
+.bandLink {
+  color: var(--color-chart-highlight);
+  font-weight: 600;
+}
+
+.bandLink:focus-visible,
+.export:focus-visible {
+  outline-color: var(--color-chart-highlight);
+}
+
+.bandFigures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 14rem));
+  gap: var(--space-6);
+  margin-top: var(--space-3);
+}
+
+/* Botón secundario sobre vaina: contorno en estandarte */
+.export {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-5);
+  border: 2px solid var(--color-chart-highlight);
+  border-radius: var(--radius-md);
+  color: var(--color-text-inverse);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.export:hover {
+  background: rgb(242 193 78 / 0.16);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.mainColumn,
+.sideColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* La cuenta del ciclo: Ingresos − Costos = Margen */
+.equation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.operator {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 2.25rem;
+  line-height: 1;
+  padding-top: var(--space-6);
+  color: var(--color-text-secondary);
+}
+
+.secondary {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.phrase {
+  font-weight: 700;
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line);
+}
+
+/* Barra apilada: extremos redondeados de 4 px y 2 px de separación entre segmentos */
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+}
+
+.segment {
+  flex-basis: 0;
+  min-width: 6px;
+}
+
+.segment:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.segment:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.segment:only-child {
+  border-radius: var(--radius-sm);
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: var(--space-2) var(--space-6);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.legendLabel {
+  font-weight: 600;
+}
+
+.legendValue {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+/* Tabla de ciclos */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-3);
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.table thead th {
+  font-size: var(--text-label-m-size);
+  line-height: var(--text-label-m-line);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pide tu atención */
+.attention {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.attention li > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.attention li {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--color-feedback-warning-fg);
+}
+
+.attention li p {
+  color: var(--color-text-primary);
+}
+
+/* Bitácora */
+.logbook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.logDay {
+  font-family: var(--font-body);
+  font-size: var(--text-label-m-size);
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+
+.logList {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--color-border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.logEntry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.logKind {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: 600;
+  color: var(--color-text-brand);
+}
+
+.logText {
+  color: inherit;
+}
+
+a.logText {
+  text-underline-offset: 3px;
+}

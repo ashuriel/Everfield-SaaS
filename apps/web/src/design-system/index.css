@@ -1,0 +1,13 @@
+/* Fuentes servidas desde la propia aplicación (sin Google Fonts), subconjunto latino. */
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+/* Propuesta --font-ui (D2b): declarada, sin uso hasta cambiar el token. */
+@import '@fontsource/atkinson-hyperlegible-next/latin-400.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-600.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
+@import '@fontsource/montserrat/latin-600.css';
+@import '@fontsource/montserrat/latin-700.css';
+@import './tokens.css';
+@import './base.css';

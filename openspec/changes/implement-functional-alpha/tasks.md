@@ -22,6 +22,8 @@ El 12 de diciembre de 2026 Xintao registró la entrega de Aníbal y su autorizac
   - El 12 de diciembre de 2026 se aplicaron en Neon `integration` las migraciones `20261212090000_CycleHarvestExpectation` y `20261212100000_AgriculturalReferenceIntegrity`. Se verificaron el historial EF, las tres restricciones validadas y los permisos de `app_ejecucion`: lectura y actualización de ciclos y solo lectura de su auditoría.
 - [ ] 2.2 Xintao integra con PostgreSQL las APIs de fincas, unidades productivas, cultivos y ciclos entregadas por Aníbal.
   - [x] Integrar en PostgreSQL `listFarms`, `getFarm`, `getFarmScopes` y `replaceFarmScopes`. El host muestra estas operaciones en OpenAPI y usa el catálogo de identidad y el alcance por finca.
+  - [x] Consultar el progreso con `GET /setup` en PostgreSQL. Reutiliza el cálculo del perfil demo y considera las fincas y unidades activas accesibles y el catálogo activo de la organización.
+  - [x] Consultar las medidas y crear y consultar fincas, unidades productivas y cultivos en PostgreSQL. La migración `20261212160000_ProvisionOrganizationMeasures` aprovisiona las medidas de organizaciones existentes y nuevas. Quedan las ediciones, variedades y ciclos.
   - [x] El líder entregó la implementación de API en la demo local. La integración y las verificaciones pendientes se indican abajo.
   - Los [requisitos de estructura agrícola](specs/agricultural-operations/spec.md) de FR-004, FR-007–010 y FR-014–017 están disponibles en la demostración local en memoria. Las [pruebas HTTP](../../../tests/Everfield.Api.Tests/AgricultureTests.cs) verifican el [contrato OpenAPI](../../../docs/openapi/agriculture.v1.json), la estructura, los permisos, el policultivo, las versiones y las transiciones auditadas.
   - Verificación local del 12 de diciembre de 2026. Compilación correcta y 34 pruebas superadas sin omisiones, incluidas 13 agrícolas. Recorrido HTTPS con sesión y CSRF desde la configuración en borrador hasta un ciclo activo con tres eventos.
@@ -36,6 +38,7 @@ El 12 de diciembre de 2026 Xintao registró la entrega de Aníbal y su autorizac
   - Integrar [persistencia y evidencias](#persistencia-y-operación) y sustituir los saldos sintéticos por los [movimientos de 3.2 y 3.3](#transacciones-y-costos). El adelanto de consumos en memoria no cierra 3.3.
 - [ ] 2.4 Xintao verifica en PostgreSQL los flujos de 2.2 y 2.3, la trazabilidad y el rechazo de referencias ajenas.
   - [x] Verificar por HTTP en PostgreSQL la lectura de fincas, el aislamiento entre organizaciones, una asignación válida, el rechazo de versión obsoleta, la auditoría y la revocación con sesión vigente. Evidencia en [pruebas de integración](../../../tests/Everfield.Api.Tests/IdentitySessionTests.cs). La cuenta de encargado se aprovisiona en el fixture.
+  - [x] Verificar por HTTP el alta de organización, finca, unidad y cultivo, el rechazo de CSRF ausente y de una medida de otra organización, y el progreso completo tras reiniciar el host. Véase la [prueba PostgreSQL](../../../tests/Everfield.Api.Tests/IdentitySessionTests.cs).
   - [Fixture y casos de validación](../../../docs/db/KAN-26_QA_Operaciones_Alpha.md) disponibles. Ejecutar los casos HTTP cuando los endpoints agrícolas estén integrados con PostgreSQL.
 
 ### Persistencia y operación
@@ -138,6 +141,7 @@ los acuerdos aplicables.
 ## 5. Integración y entrega
 
 - [ ] 5.1 Xintao mantiene OpenAPI y la evidencia de cada flujo, verifica las migraciones en Neon de integración y ejecuta las pruebas HTTP contra Azure.
+  - [x] Aplicar y verificar las seis migraciones restantes en Neon `integration`, desde `20261212110000_FieldWorkResponsibleMember` hasta `20261212160000_ProvisionOrganizationMeasures`. Xintao comprobó el 12 de diciembre de 2026 el historial de diez migraciones, los conteos preservados de dos organizaciones, un usuario y dos membresías, y nueve unidades de medida por organización. Con `app_ejecucion` se verificó visibilidad de las quince tablas nuevas, inserción de auditoría y ausencia de privilegios para editar auditoría o movimientos o borrar claves de idempotencia. Pendiente la verificación HTTP desde Azure.
   - [x] Versionar los contratos OpenAPI y documentar la evidencia reproducible de los flujos locales por perfil.
   - Contratos revisados y [evidencia local](#evidencia-local-de-51) preparada para publicación en el repositorio. Sigue abierta la comprobación de los flujos agrícolas persistentes en Neon y Azure.
 - [ ] 5.2 Xintao y Luis verifican los flujos de Alpha desde Vercel Preview cuando esté disponible, incluidos indicadores y exportaciones.
