@@ -30,11 +30,34 @@ internal static partial class AgricultureEndpoints
                 return TypedResults.Problem(statusCode: 400, detail: "A valid CSRF token is required.");
             return await next(context);
         });
+        group.MapGet("/setup", (HttpContext http, string organizationId, PostgresAgriculturalFarms service) =>
+            service.SetupAsync(http, organizationId))
+            .Read<SetupProgress>("getSetup")
+            .WithDescription("Progreso calculado a partir de los pasos guardados y las fincas accesibles al actor.");
+        group.MapGet("/measurement-units", (HttpContext http, string organizationId, PostgresAgriculturalFarms service) =>
+            service.ListMeasurementsAsync(http, organizationId)).Read<Measurement[]>("listMeasurementUnits");
         var farms = group.MapGroup("/farms");
         farms.MapGet("", (HttpContext http, string organizationId, PostgresAgriculturalFarms service) =>
             service.ReadAsync(http, organizationId, null)).Read<Resource<Farm>[]>("listFarms");
         farms.MapGet("/{farmId:guid}", (HttpContext http, string organizationId, Guid farmId, PostgresAgriculturalFarms service) =>
             service.ReadAsync(http, organizationId, farmId)).Read<Resource<Farm>>("getFarm");
+        farms.MapPost("", (HttpContext http, string organizationId, Farm body, PostgresAgriculturalFarms service) =>
+            service.CreateFarmAsync(http, organizationId, body)).Write<Resource<Farm>>("createFarm", 201);
+        var units = farms.MapGroup("/{farmId:guid}/production-units");
+        units.MapGet("", (HttpContext http, string organizationId, Guid farmId, PostgresAgriculturalFarms service) =>
+            service.ReadUnitsAsync(http, organizationId, farmId, null)).Read<Resource<ProductionUnit>[]>("listProductionUnits");
+        units.MapGet("/{unitId:guid}", (HttpContext http, string organizationId, Guid farmId, Guid unitId, PostgresAgriculturalFarms service) =>
+            service.ReadUnitsAsync(http, organizationId, farmId, unitId)).Read<Resource<ProductionUnit>>("getProductionUnit");
+        units.MapPost("", (HttpContext http, string organizationId, Guid farmId, ProductionUnit body, PostgresAgriculturalFarms service) =>
+            service.CreateUnitAsync(http, organizationId, farmId, body)).Write<Resource<ProductionUnit>>("createProductionUnit", 201)
+            .WithDescription("unitClass acepta fisica o logica. type identifica parcela, invernadero, vivero, hidroponia o centro de costos.");
+        var crops = group.MapGroup("/crops");
+        crops.MapGet("", (HttpContext http, string organizationId, string? search, PostgresAgriculturalFarms service) =>
+            service.ReadCropsAsync(http, organizationId, null, search)).Read<Resource<Crop>[]>("listCrops");
+        crops.MapGet("/{cropId:guid}", (HttpContext http, string organizationId, Guid cropId, PostgresAgriculturalFarms service) =>
+            service.ReadCropsAsync(http, organizationId, cropId, null)).Read<Resource<Crop>>("getCrop");
+        crops.MapPost("", (HttpContext http, string organizationId, Crop body, PostgresAgriculturalFarms service) =>
+            service.CreateCropAsync(http, organizationId, body)).Write<Resource<Crop>>("createCrop", 201);
         var scopes = group.MapGroup("/memberships/{membershipId}/farm-scopes");
         scopes.MapGet("", (HttpContext http, string organizationId, string membershipId, PostgresFarmScopes service) =>
             service.ExecuteAsync(http, organizationId, membershipId, null)).Read<FarmScopes>("getFarmScopes");

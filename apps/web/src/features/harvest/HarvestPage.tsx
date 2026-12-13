@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { newIdempotencyKey } from '../../api/client.ts'
 import { isApiError } from '../../api/errors.ts'
@@ -120,7 +120,7 @@ export function HarvestPage() {
   useDraftAutosave(draftScope, 'cosecha', watch, !done)
 
   const open = useMemo(() => (cycles.data ? openCycles(cycles.data) : []), [cycles.data])
-  const cycleId = watch('cycleId')
+  const cycleId = useWatch({ control: form.control, name: 'cycleId' })
   const cycle = useCycle(organization.id, cycleId || undefined)
 
   // Preselección: el ciclo activo más reciente y su primera unidad.
@@ -134,7 +134,7 @@ export function HarvestPage() {
     if (firstUnit && !units.some((unit) => unit.cycleUnitId === getValues('cycleUnitId'))) setValue('cycleUnitId', firstUnit.cycleUnitId)
   }, [cycle.data, getValues, setValue])
 
-  const cycleUnitId = watch('cycleUnitId')
+  const cycleUnitId = useWatch({ control: form.control, name: 'cycleUnitId' })
   const unitCrop = cycle.data?.units.find((unit) => unit.cycleUnitId === cycleUnitId)?.crops[0]
   const unit: UnitCode | undefined = crops.data?.find((crop) => crop.id === unitCrop?.cropId)?.productionUnit
   const farmId = catalog.data?.units.find((row) => row.id === cycleUnitId)?.farmId
@@ -144,7 +144,9 @@ export function HarvestPage() {
   const product = items.data?.find((item) => item.cropId === unitCrop?.cropId && item.itemType !== 'insumo')
   const missingSetup = Boolean(cycleUnitId && unitCrop && items.data && locations.data && (!product || !location))
 
-  const [produced, marketable, rejected, waste] = watch(['produced', 'marketable', 'rejected', 'waste'])
+  const [produced, marketable, rejected, waste] = useWatch({
+    control: form.control, name: ['produced', 'marketable', 'rejected', 'waste'],
+  })
   const parts = [marketable, rejected, waste].map(parseScaled)
   const producedScaled = parseScaled(produced)
   const difference =
@@ -196,7 +198,7 @@ export function HarvestPage() {
     )
   }
 
-  const submit = handleSubmit(async (values) => {
+  const submit = async (values: HarvestFormValues) => {
     if (sending.current || !unit || !unitCrop || !product || !location || !totalUnitId) return
     if (difference !== 0) {
       setError('produced', { message: 'El reparto debe sumar lo producido: revisa comercializable, rechazo y merma.' })
@@ -251,7 +253,7 @@ export function HarvestPage() {
     } finally {
       sending.current = false
     }
-  })
+  }
 
   const unitText = unit ? formatQuantity(1, unit)?.replace(/^1 /, '') : ''
   const differenceText =
@@ -266,8 +268,8 @@ export function HarvestPage() {
   return (
     <div className="app-stack">
       {header}
-      {failure ? <FormError error={failure} operation="harvest" onRetry={() => submit()} /> : null}
-      <form className="app-form" onSubmit={submit} noValidate aria-label="Nueva cosecha">
+      {failure ? <FormError error={failure} operation="harvest" onRetry={() => handleSubmit(submit)()} /> : null}
+      <form className="app-form" onSubmit={(event) => void handleSubmit(submit)(event)} noValidate aria-label="Nueva cosecha">
         <SelectField
           label="Ciclo"
           options={open.map((item) => ({ value: item.id, label: `${item.name} · ${item.statusLabel}` }))}

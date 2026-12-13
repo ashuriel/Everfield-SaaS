@@ -138,7 +138,16 @@ public sealed class IdentitySessionTests
         using var live = await SendAsync(browser, HttpMethod.Get, "/session", cookie);
         Assert.Equal(HttpStatusCode.OK, live.StatusCode);
         Assert.Equal(userId.ToString(), (await live.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetString());
-        await VerifyPersistentOrganizationsAsync(browser, owner, cookie, userId, colleagueId);
+        var setupOrganization = await VerifyPersistentOrganizationsAsync(browser, owner, cookie, userId, colleagueId);
+        await using (var afterSetup = await StartPostgresIdentityAsync(connection.ConnectionString, clock, protection))
+        {
+            using var reloaded = afterSetup.GetTestClient();
+            reloaded.BaseAddress = new Uri("https://localhost");
+            using var persistedSetup = await GetOrganizationsAsync(reloaded, $"/{setupOrganization}/setup", cookie);
+            Assert.Equal(HttpStatusCode.OK, persistedSetup.StatusCode);
+            Assert.True((await persistedSetup.Content.ReadFromJsonAsync<JsonElement>())
+                .GetProperty("canRegisterActivities").GetBoolean());
+        }
         clock.Now = clock.Now.AddHours(8);
         using var expired = await SendAsync(browser, HttpMethod.Get, "/session", cookie);
         Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode);
@@ -169,7 +178,7 @@ public sealed class IdentitySessionTests
             session.MotivoRevocacion == SessionRevocationReason.PasswordChanged));
     }
 
-    private static async Task VerifyPersistentOrganizationsAsync(HttpClient browser, NpgsqlConnection owner,
+    private static async Task<string> VerifyPersistentOrganizationsAsync(HttpClient browser, NpgsqlConnection owner,
         string alice, Guid aliceId, Guid colleagueId)
     {
         using var denied = await SendOrganizationAsync(browser, HttpMethod.Post, "", alice, new { name = "No privilege" });
@@ -219,9 +228,21 @@ public sealed class IdentitySessionTests
             VALUES (@org, 'Finca PostgreSQL', 'La Vega', @actor)
             RETURNING id;
             """, owner);
-        createFarm.Parameters.AddWithValue("org", Guid.Parse(orgA!));
-        createFarm.Parameters.AddWithValue("actor", aliceId);
-        var farmId = Assert.IsType<Guid>(await createFarm.ExecuteScalarAsync());
+        createFarm.Parameters.AddWithValue("org", Guid.Parse(orgB!));
+        createFarm.Parameters.AddWithValue("actor", colleagueId);
+        using var measures = await GetOrganizationsAsync(browser, $"/{orgA}/measurement-units", alice);
+        Assert.Equal(HttpStatusCode.OK, measures.StatusCode);
+        var catalog = (await measures.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToArray();
+        Assert.Equal(9, catalog.Length);
+        var kg = catalog.Single(unit => unit.GetProperty("code").GetString() == "kg").GetProperty("id").GetGuid();
+        var farmBody = new { name = "Finca PostgreSQL", locality = "La Vega", responsibleUserId = aliceId };
+        using var missingCsrf = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/farms", alice, farmBody, includeCsrf: false);
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+        using var createdFarm = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/farms", alice, farmBody);
+        Assert.Equal(HttpStatusCode.Created, createdFarm.StatusCode);
+        var createdFarmData = await createdFarm.Content.ReadFromJsonAsync<JsonElement>();
+        var farmId = createdFarmData.GetProperty("id").GetGuid();
+        Assert.Equal(1, createdFarmData.GetProperty("version").GetInt32());
         using var farmList = await GetOrganizationsAsync(browser, $"/{orgA}/farms", alice);
         Assert.Equal(HttpStatusCode.OK, farmList.StatusCode);
         Assert.True(farmList.Headers.CacheControl?.NoStore);
@@ -231,6 +252,37 @@ public sealed class IdentitySessionTests
         Assert.Equal(HttpStatusCode.OK, farmDetail.StatusCode);
         Assert.Equal("Finca PostgreSQL", (await farmDetail.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("data").GetProperty("name").GetString());
+        using var setup = await GetOrganizationsAsync(browser, $"/{orgA}/setup", alice);
+        Assert.Equal(HttpStatusCode.OK, setup.StatusCode);
+        var progress = await setup.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("borrador", progress.GetProperty("status").GetString());
+        Assert.Equal(new[] { "productionUnit", "crop" }, progress.GetProperty("missingSteps")
+            .EnumerateArray().Select(step => step.GetString()));
+        Assert.False(progress.GetProperty("canRegisterActivities").GetBoolean());
+        using var foreignSetup = await GetOrganizationsAsync(browser, $"/{orgA}/setup", colleague);
+        Assert.Equal(HttpStatusCode.NotFound, foreignSetup.StatusCode);
+        var unitPath = $"/{orgA}/farms/{farmId}/production-units";
+        var unitBody = new { code = "parcela_qa", name = "Parcela QA", unitClass = "fisica", type = "parcela" };
+        using var createdUnit = await SendOrganizationAsync(browser, HttpMethod.Post, unitPath, alice, unitBody);
+        Assert.Equal(HttpStatusCode.Created, createdUnit.StatusCode);
+        var unitId = (await createdUnit.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var readUnit = await GetOrganizationsAsync(browser, $"{unitPath}/{unitId}", alice);
+        Assert.Equal(HttpStatusCode.OK, readUnit.StatusCode);
+        using var duplicateUnit = await SendOrganizationAsync(browser, HttpMethod.Post, unitPath, alice, unitBody);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateUnit.StatusCode);
+        var cropBody = new { code = "tomate_qa", name = "Tomate QA", productionUnitId = kg };
+        using var foreignMeasure = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgB}/crops", colleague, cropBody);
+        Assert.Equal(HttpStatusCode.NotFound, foreignMeasure.StatusCode);
+        using var createdCrop = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/crops", alice, cropBody);
+        Assert.Equal(HttpStatusCode.Created, createdCrop.StatusCode);
+        var cropId = (await createdCrop.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var foundCrop = await GetOrganizationsAsync(browser, $"/{orgA}/crops?search=TOMATE", alice);
+        Assert.Equal(HttpStatusCode.OK, foundCrop.StatusCode);
+        Assert.Equal(cropId, Assert.Single((await foundCrop.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()).GetProperty("id").GetGuid());
+        using var finishedSetup = await GetOrganizationsAsync(browser, $"/{orgA}/setup", alice);
+        Assert.Equal(HttpStatusCode.OK, finishedSetup.StatusCode);
+        Assert.Empty((await finishedSetup.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("missingSteps").EnumerateArray());
         using var otherOrgFarm = await GetOrganizationsAsync(browser, $"/{orgB}/farms/{farmId}", colleague);
         Assert.Equal(HttpStatusCode.NotFound, otherOrgFarm.StatusCode);
         using var memberWithoutFarmAccess = await GetOrganizationsAsync(browser, $"/{orgB}/farms", alice);
@@ -248,8 +300,6 @@ public sealed class IdentitySessionTests
         Assert.Equal(HttpStatusCode.NotFound, wrongWrite.StatusCode);
         using var unchanged = await GetOrganizationsAsync(browser, $"/{orgB}/memberships/{bMember}", colleague);
         Assert.Equal("member", (await unchanged.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("role").GetString());
-        createFarm.Parameters["org"].Value = Guid.Parse(orgB!);
-        createFarm.Parameters["actor"].Value = colleagueId;
         var farmB = Assert.IsType<Guid>(await createFarm.ExecuteScalarAsync());
         await using var provisionManager = new NpgsqlCommand("""
             UPDATE public.membresias_organizacion SET rol_id = (SELECT id FROM public.roles WHERE codigo = 'farm_manager')
@@ -272,6 +322,10 @@ public sealed class IdentitySessionTests
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         using var assignedAccess = await GetOrganizationsAsync(browser, $"/{orgB}/farms/{farmB}", alice);
         Assert.Equal(HttpStatusCode.OK, assignedAccess.StatusCode);
+        using var assignedSetup = await GetOrganizationsAsync(browser, $"/{orgB}/setup", alice);
+        Assert.Equal(HttpStatusCode.OK, assignedSetup.StatusCode);
+        Assert.DoesNotContain("farm", (await assignedSetup.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("missingSteps").EnumerateArray().Select(step => step.GetString()));
         await using var scopeAudit = new NpgsqlCommand("""
             SELECT count(*) FROM public.auditoria_alcances_finca
              WHERE membresia_id = @member AND usuario_actor_id = @actor AND version_nueva = 1
@@ -299,6 +353,7 @@ public sealed class IdentitySessionTests
         // The fake clock and UUIDv7 resolution can tie, so compare the set.
         var actions = Assert.IsType<string>(await audit.ExecuteScalarAsync()).Split(',');
         Assert.Equal(new[] {"cambio_rol", "creado", "desactivado"}, actions.Order(StringComparer.Ordinal));
+        return orgA!;
     }
 
     private static async Task<WebApplication> StartPostgresIdentityAsync(

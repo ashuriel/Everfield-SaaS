@@ -78,6 +78,14 @@ public sealed class AgriculturalOperationsMigrationTests
                AND NOT has_table_privilege(current_user, 'public.movimientos_inventario', 'UPDATE')
                AND NOT has_table_privilege(current_user, 'public.movimientos_inventario', 'DELETE');
             """));
+        const string auditMigration = "20261212150000_FarmScopeAudit";
+        const string measuresMigration = "20261212160000_ProvisionOrganizationMeasures";
+        await database.Database.MigrateAsync(auditMigration);
+        var measuresScript = database.GetService<IMigrator>().GenerateScript(auditMigration, measuresMigration,
+            MigrationsSqlGenerationOptions.Idempotent);
+        await ExecuteAsync(migratorConnection, measuresScript);
+        await ExecuteAsync(migratorConnection, measuresScript);
+        Assert.Equal(18L, await ScalarAsync(application, "SELECT count(*) FROM public.unidades_medida;"));
         await application.CloseAsync();
         await database.Database.MigrateAsync(TransactionKeysMigration);
         Assert.Equal(true, await ScalarAsync(migratorConnection, "SELECT to_regclass('public.ventas') IS NULL;"));

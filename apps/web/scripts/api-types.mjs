@@ -41,7 +41,7 @@ for (const entry of SOURCES) {
   const content = await generate(entry)
   const target = resolve(outDir, entry.output)
   if (checkOnly) {
-    const current = existsSync(target) ? readFileSync(target, 'utf8') : null
+    const current = existsSync(target) ? readFileSync(target, 'utf8').replaceAll('\r\n', '\n') : null
     if (current !== content) {
       stale += 1
       console.error(`✗ ${relative(webRoot, target)} no corresponde a su contrato.`)

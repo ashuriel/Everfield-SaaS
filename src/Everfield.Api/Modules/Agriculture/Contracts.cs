@@ -16,7 +16,18 @@ internal sealed record ProductionUnit(string Code, string Name, string UnitClass
 internal sealed record Crop(string Code, string Name, Guid ProductionUnitId,
     string? ScientificName = null, bool Active = true);
 internal sealed record Variety(string Code, string Name, bool Active = true);
-internal sealed record SetupProgress(string Status, string[] MissingSteps, bool CanRegisterActivities);
+internal sealed record SetupProgress(string Status, string[] MissingSteps, bool CanRegisterActivities)
+{
+    internal static SetupProgress From(bool hasFarm, bool hasUnit, bool hasCrop)
+    {
+        List<string> missing = [];
+        if (!hasFarm) missing.Add("farm");
+        if (!hasUnit) missing.Add("productionUnit");
+        if (!hasCrop) missing.Add("crop");
+        return new SetupProgress(missing.Count == 0 ? "completado" : "borrador",
+            missing.ToArray(), missing.Count == 0);
+    }
+}
 internal sealed record FarmGrant(Guid FarmId, bool CanReopen = false);
 internal sealed record FarmScopes([property: JsonRequired] int Version, FarmGrant[] Farms);
 internal sealed record Planting(Guid CropId, Guid? VarietyId = null, DateOnly? EstablishmentDate = null,

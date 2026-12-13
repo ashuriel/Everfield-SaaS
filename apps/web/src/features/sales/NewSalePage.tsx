@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { newIdempotencyKey } from '../../api/client.ts'
 import { isApiError } from '../../api/errors.ts'
@@ -80,14 +80,15 @@ export function NewSalePage() {
   const [conflict, setConflict] = useState<{ available: number | null } | null>(null)
   const sending = useRef(false)
 
-  const { register, handleSubmit, watch, setValue, getValues, setError, reset, formState } = useForm<SaleFormValues>({
+  const { control, register, handleSubmit, watch, setValue, getValues, setError, reset, formState } = useForm<SaleFormValues>({
     defaultValues: initialValues(draftScope, 'venta', defaults()),
   })
   const { errors } = formState
   useDraftAutosave(draftScope, 'venta', watch, !done)
 
   const products = (items.data ?? []).filter((item) => item.itemType !== 'insumo')
-  const itemId = watch('itemId')
+  const itemId = useWatch({ control, name: 'itemId' })
+  const [quantity, unitPrice] = useWatch({ control, name: ['quantity', 'unitPrice'] })
   const selected = useInventoryItem(organization.id, itemId || undefined)
 
   useEffect(() => {
@@ -156,10 +157,9 @@ export function NewSalePage() {
   const item = selected.data?.item
   const available = item?.onHand.value ?? null
   const unit = item?.onHand.unit
-  const [quantity, unitPrice] = watch(['quantity', 'unitPrice'])
   const total = multiplyInputs(quantity, unitPrice)
 
-  const submit = handleSubmit(async (values) => {
+  const submit = async (values: SaleFormValues) => {
     if (sending.current || !selected.data) return
     // La venta descuenta de saldos concretos (finca, ubicación y lote): se reparte entre ellos.
     const lines = allocateToBalances(selected.data.balances, (parseScaled(values.quantity) ?? 0) / 10_000)
@@ -213,7 +213,7 @@ export function NewSalePage() {
     } finally {
       sending.current = false
     }
-  })
+  }
 
   return (
     <div className="app-stack">
@@ -245,9 +245,9 @@ export function NewSalePage() {
           }. Tus datos se conservan: revisa la cantidad antes de volver a confirmar.`}
         </Notice>
       ) : null}
-      {failure ? <FormError error={failure} operation="sale" onRetry={() => submit()} /> : null}
+      {failure ? <FormError error={failure} operation="sale" onRetry={() => handleSubmit(submit)()} /> : null}
 
-      <form className="app-form" onSubmit={submit} noValidate aria-label="Nueva venta">
+      <form className="app-form" onSubmit={(event) => void handleSubmit(submit)(event)} noValidate aria-label="Nueva venta">
         <SelectField
           label="Producto"
           options={products.map((product) => ({

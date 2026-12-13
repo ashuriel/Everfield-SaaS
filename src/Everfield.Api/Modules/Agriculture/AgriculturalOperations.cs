@@ -65,12 +65,9 @@ internal sealed partial class AgriculturalOperations(AgriculturalData data, Agri
     private SetupProgress GetSetupProgress()
     {
         var farms = data.Farms.Values.Where(f => f.Data.Active && access.CanAccess(f.Id)).Select(f => f.Id).ToHashSet();
-        List<string> missing = [];
-        if (farms.Count == 0) missing.Add("farm");
-        if (!data.Units.Values.Any(u => farms.Contains(u.FarmId) && u.Unit.Data.Active)) missing.Add("productionUnit");
-        if (!data.Crops.Values.Any(c => c.Data.Active)) missing.Add("crop");
-        return new SetupProgress(missing.Count == 0 ? "completado" : "borrador",
-            missing.ToArray(), missing.Count == 0);
+        return SetupProgress.From(farms.Count > 0,
+            data.Units.Values.Any(u => farms.Contains(u.FarmId) && u.Unit.Data.Active),
+            data.Crops.Values.Any(c => c.Data.Active));
     }
 
     internal IResult Measurements() => TypedResults.Ok(data.Measurements);
