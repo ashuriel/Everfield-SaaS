@@ -3,26 +3,28 @@ using System.Text.Json.Serialization;
 namespace Everfield.Api.Modules.Agriculture;
 
 internal sealed record ChangeReason(string Reason);
-internal sealed record TradeEvent(string State, string ActorId, DateTimeOffset At, string? Reason);
+internal sealed record TradeEvent(string State, string ActorId, DateTimeOffset At, string? Reason, string? ActorName = null);
 internal sealed record Trade<T>(Guid Id, int Version, string State, T Data, TradeEvent[] History);
 internal sealed record InventoryItem(string Sku, string Name, string Type, string Category, Guid UnitId,
     Guid? CropId = null, bool Active = true);
 internal sealed record StockLocation(Guid FarmId, string Code, string Name, bool Active = true);
 internal sealed record StockBalance(Guid Id, Guid ItemId, Guid LocationId, Guid FarmId, Guid UnitId,
-    Guid? LotId, string? LotCode, Guid? CycleId, decimal Available);
+    Guid? LotId, string? LotCode, Guid? CycleId, decimal Available, string? ItemName = null,
+    string? LocationName = null, string? FarmName = null, string? UnitName = null);
 internal sealed record StockMovement(Guid Id, Guid BalanceId, string Type, decimal Delta, Guid UnitId,
     decimal Before, decimal After, string ActorId, DateTimeOffset At, string Reason, Guid OriginId,
-    Guid? ReversalOf = null);
+    Guid? ReversalOf = null, string? ActorName = null, decimal? ItemBalanceAfter = null,
+    string? ItemName = null, string? LocationName = null, string? FarmName = null, string? UnitName = null);
 internal sealed record StockCommand(string Type, Quantity Quantity, string Reason, Guid? BalanceId = null,
     Guid? ItemId = null, Guid? LocationId = null, Guid? DestinationId = null);
-internal sealed record HarvestLot(string Code, Guid ItemId, Guid LocationId, decimal Produced,
+internal sealed record HarvestLot(Guid ItemId, Guid LocationId, decimal Produced,
     [property: JsonRequired] decimal Marketable, decimal Rejected = 0, decimal Waste = 0,
     string? Reason = null, string? Disposition = null, string? Category = null, string? Quality = null,
-    string? Size = null, string? Condition = null);
+    string? Size = null, string? Condition = null, string? Code = null);
 internal sealed record HarvestData(Guid CycleId, Guid UnitId, string Type, DateTimeOffset Date,
     string ResponsibleUserId, Quantity Total, HarvestLot[] Lots, Guid? CropId = null, Guid? VarietyId = null);
 internal sealed record HarvestLine(Guid LotId, Guid? BalanceId, Guid? MovementId);
-internal sealed record Harvest(Guid FarmId, HarvestData HarvestData, HarvestLine[] Lines);
+internal sealed record Harvest(Guid FarmId, HarvestData HarvestData, HarvestLine[] Lines, string? ResponsibleName = null);
 internal sealed record CostData(string Category, decimal Amount, string Currency, DateTimeOffset Date,
     string ResponsibleUserId, string Source, Guid? ActivityId = null, Guid? CycleId = null,
     Guid? UnitId = null);
@@ -38,4 +40,5 @@ internal sealed record SaleData(Guid BuyerId, DateTimeOffset Date, string Curren
     SaleLine[] Lines, decimal Discount = 0);
 internal sealed record SaleDetail(Guid Id, Guid ItemId, Guid UnitId, Guid? LotId, Guid? CycleId, decimal Subtotal,
     Guid? MovementId);
-internal sealed record Sale(SaleData SaleData, SaleDetail[] Details, decimal Total, string DocumentType = "interno_no_fiscal");
+internal sealed record Sale(SaleData SaleData, SaleDetail[] Details, decimal Total, string DocumentType = "interno_no_fiscal",
+    string? Reference = null, string? ResponsibleName = null);

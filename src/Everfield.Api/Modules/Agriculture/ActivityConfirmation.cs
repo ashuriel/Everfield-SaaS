@@ -25,7 +25,16 @@ internal sealed partial class AgriculturalOperations
         return null;
     }
 
-    internal IResult Confirm(Guid id, ConfirmActivity command)
+    internal IResult CreateActivity(HttpContext h, string path, ActivityData body) =>
+        h.Request.Headers.ContainsKey("Idempotency-Key")
+            ? Command(h, "activity.create", body, () => SaveActivity(path, body))
+            : SaveActivity(path, body);
+
+    internal IResult ConfirmRequest(HttpContext h, Guid id, ConfirmActivity body) =>
+        Command(h, "labores.confirmar", body, () => Confirm(id, body), id,
+            suppliedKey: body.IdempotencyKey.ToString("D"));
+
+    private IResult Confirm(Guid id, ConfirmActivity command)
     {
         if (!data.Activities.TryGetValue(id, out var activity) || !VisibleActivity(activity.Data)) return Missing();
         if (command.IdempotencyKey == Guid.Empty)
@@ -62,7 +71,7 @@ internal sealed partial class AgriculturalOperations
                 return error;
             movements[i] = new(line.Id!.Value, batch.Movements[i].Id, line.ItemId, new(converted[i], balance.UnitId));
         }
-        var change = new ActivityEvent(activity.Version + 1, access.ActorId, "confirmado", now);
+        var change = new ActivityEvent(activity.Version + 1, access.ActorId, "confirmado", now) { ActorName = data.Name(access.ActorId) };
         var confirmed = activity with
         {
             Data = draft with { State = change.State }, Version = change.Version,

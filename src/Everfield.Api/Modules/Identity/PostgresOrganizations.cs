@@ -147,16 +147,24 @@ internal sealed class PostgresOrganizations(
 
     private static IQueryable<MembershipResponse> ProjectMembers(IQueryable<Membership> members) =>
         members.Select(member => new MembershipResponse(member.Id, member.UsuarioId,
-            member.Rol.Codigo == "miembro" ? "member" : member.Rol.Codigo, member.Estado == MembershipState.Active));
+            member.Rol.Codigo == "miembro" ? "member" : member.Rol.Codigo, member.Estado == MembershipState.Active,
+            member.User.NombreUsuario, member.User.NombreVisible));
 
     private async Task<IResult> AddAsync(Guid organizationId, Guid actor, AddMembershipRequest request, CancellationToken ct)
     {
         var role = await FindRoleAsync(request.Role, ct);
         if (role is null)
-            return InvalidField("role", "Role must be admin or member.");
-        if (!Guid.TryParse(request.UserId, out var userId) ||
-            !await database.Usuarios.AnyAsync(user => user.Id == userId && user.Estado == UserState.Active, ct))
-            return InvalidField("userId", "An existing active user is required.");
+            return InvalidField("role", "Role must be admin, farm_manager or member.");
+        if ((request.UserId == null) == (request.Username == null))
+            return InvalidField("userId", "Indica userId o username, solo uno.");
+        var username = request.Username?.Trim().Normalize().ToUpperInvariant();
+        if (username is { Length: 0 or > 256 } || username?.Contains('\0') == true)
+            return InvalidField("username", "Indica un nombre de usuario válido.");
+        Guid.TryParse(request.UserId, out var requestedId);
+        var user = await database.Usuarios.AsNoTracking().SingleOrDefaultAsync(u => u.Estado == UserState.Active &&
+            (username == null ? u.Id == requestedId : u.NombreUsuarioNormalizado == username), ct);
+        if (user == null) return InvalidField("userId", "An existing active user is required.");
+        var userId = user.Id;
 
         var member = await database.Memberships.SingleOrDefaultAsync(
             item => item.OrganizacionId == organizationId && item.UsuarioId == userId, ct);
@@ -181,7 +189,7 @@ internal sealed class PostgresOrganizations(
                 previousState, previousRole);
         }
         await database.SaveChangesAsync(ct);
-        return TypedResults.Created($"/api/v1/organizations/{organizationId}/memberships/{member.Id}", Project(member, role.Codigo));
+        return TypedResults.Created($"/api/v1/organizations/{organizationId}/memberships/{member.Id}", Project(member, role.Codigo, user));
     }
 
     private async Task<IResult> ChangeRoleAsync(Guid organizationId, Guid actor, string membershipId,
@@ -192,7 +200,7 @@ internal sealed class PostgresOrganizations(
             return TypedResults.Problem(statusCode: 404);
         var role = await FindRoleAsync(request.Role, ct);
         if (role is null)
-            return InvalidField("role", "Role must be admin or member.");
+            return InvalidField("role", "Role must be admin, farm_manager or member.");
         if (member.RolId != role.Id)
         {
             var previousRole = member.RolId;
@@ -200,7 +208,8 @@ internal sealed class PostgresOrganizations(
             Record(member, actor, MembershipAction.RoleChanged, member.Estado, previousRole);
             await database.SaveChangesAsync(ct);
         }
-        return TypedResults.Ok(Project(member, role.Codigo));
+        return TypedResults.Ok(Project(member, role.Codigo,
+            await database.Usuarios.AsNoTracking().SingleAsync(u => u.Id == member.UsuarioId, ct)));
     }
 
     private async Task<IResult> DeactivateAsync(Guid organizationId, Guid actor, string membershipId, CancellationToken ct)
@@ -227,7 +236,7 @@ internal sealed class PostgresOrganizations(
 
     private Task<Role?> FindRoleAsync(string? role, CancellationToken ct)
     {
-        var code = role switch { "admin" => "admin", "member" => "miembro", _ => null };
+        var code = role switch { "admin" => "admin", "member" => "miembro", "farm_manager" => "farm_manager", _ => null };
         return code is null ? Task.FromResult<Role?>(null) :
             database.Roles.AsNoTracking().SingleOrDefaultAsync(item => item.Codigo == code && item.EsAsignable, ct);
     }
@@ -246,17 +255,18 @@ internal sealed class PostgresOrganizations(
             RolAnteriorId = previousRole, RolNuevoId = member.RolId, FechaOcurrencia = clock.GetUtcNow().UtcDateTime
         });
 
-    private static MembershipResponse Project(Membership member, string role) =>
-        new(member.Id, member.UsuarioId, OrganizationScope.ApiRole(role), member.Estado == MembershipState.Active);
+    private static MembershipResponse Project(Membership member, string role, User user) =>
+        new(member.Id, member.UsuarioId, OrganizationScope.ApiRole(role), member.Estado == MembershipState.Active,
+            user.NombreUsuario, user.NombreVisible);
 
     private static IResult ConcurrentChange() => TypedResults.Problem(statusCode: 409, detail: "Concurrent change. Retry the request.");
-    private static IResult InvalidCsrf() => TypedResults.Problem(statusCode: 400, detail: "A valid CSRF token is required.");
+    private static IResult InvalidCsrf() => TypedResults.Problem(statusCode: 400, type: ProblemTypes.Csrf, detail: "A valid CSRF token is required.");
     private static IResult InvalidField(string name, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [name] = [message] });
 
     private sealed record OrganizationResponse(Guid Id, string Name, string Role);
-    private sealed record MembershipResponse(Guid Id, Guid UserId, string Role, bool Active);
+    private sealed record MembershipResponse(Guid Id, Guid UserId, string Role, bool Active, string Username, string DisplayName);
     private sealed record CreateOrganizationRequest(string? Name);
-    private sealed record AddMembershipRequest(string? UserId, string? Role);
+    private sealed record AddMembershipRequest(string Role, string? UserId = null, string? Username = null);
     private sealed record ChangeRoleRequest(string? Role);
 }

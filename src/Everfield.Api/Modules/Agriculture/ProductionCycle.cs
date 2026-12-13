@@ -52,7 +52,12 @@ internal sealed partial class AgriculturalOperations
         cycle.Plan.Units.All(u => access.CanReopen(data.Units[u.UnitId].FarmId));
 
     private CycleResponse Response(ProductionCycle cycle) => new(cycle.Id, cycle.Version, cycle.Plan,
-        cycle.State, cycle.Destinations(CanReopen(cycle)));
+        cycle.State, cycle.Destinations(CanReopen(cycle)), cycle.Plan.Units.Select(u =>
+        {
+            var unit = data.Units[u.UnitId];
+            return new CycleUnitNames(u.UnitId, unit.Unit.Data.Name, unit.FarmId, data.Farms[unit.FarmId].Data.Name,
+                u.Crops.Select(p => p.CropId).Distinct().ToDictionary(id => id, id => data.Crops[id].Data.Name));
+        }).ToArray());
 
     internal IResult Cycles(Guid? farmId, string? state)
     {
@@ -67,7 +72,7 @@ internal sealed partial class AgriculturalOperations
         ? TypedResults.Ok(Response(cycle)) : Missing();
 
     internal IResult Events(Guid id) => data.Cycles.TryGetValue(id, out var cycle) && Visible(cycle)
-        ? TypedResults.Ok(cycle.Events.ToArray()) : Missing();
+        ? TypedResults.Ok(cycle.Events.Select(e => e with { ActorName = data.Name(e.ActorId) }).ToArray()) : Missing();
 
     internal IResult SaveCycle(string path, CyclePlan? plan, Guid? id = null, int? version = null)
     {

@@ -86,6 +86,17 @@ public sealed class AgriculturalOperationsMigrationTests
         await ExecuteAsync(migratorConnection, measuresScript);
         await ExecuteAsync(migratorConnection, measuresScript);
         Assert.Equal(18L, await ScalarAsync(application, "SELECT count(*) FROM public.unidades_medida;"));
+        const string baseline = "20261212180000_ProvisionFarmStockLocations";
+        await database.Database.MigrateAsync(baseline);
+        var historyScript = database.GetService<IMigrator>().GenerateScript(baseline, "20261213090000_TransactionalHistory",
+            MigrationsSqlGenerationOptions.Idempotent);
+        await ExecuteAsync(migratorConnection, historyScript);
+        await ExecuteAsync(migratorConnection, historyScript);
+        Assert.Equal(true, await ScalarAsync(application, """
+            SELECT has_table_privilege(current_user, 'public.eventos_transaccion', 'INSERT')
+               AND NOT has_table_privilege(current_user, 'public.eventos_transaccion', 'UPDATE')
+               AND NOT has_table_privilege(current_user, 'public.eventos_transaccion', 'DELETE');
+            """));
         await application.CloseAsync();
         await database.Database.MigrateAsync(TransactionKeysMigration);
         Assert.Equal(true, await ScalarAsync(migratorConnection, "SELECT to_regclass('public.ventas') IS NULL;"));

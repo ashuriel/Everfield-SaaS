@@ -43,8 +43,9 @@ internal sealed partial class PostgresAgriculturalFarms
                     row.OrganizationId == organizationId && row.CycleId == historyId)
                 .OrderBy(row => row.Version)
                 .ToArrayAsync(token);
+            var names = (await MembersAsync(organizationId, token)).ToDictionary(m => m.Id, m => m.Name);
             return TypedResults.Ok(events.Select(row => new CycleEvent(row.Version, row.PreviousState, row.State,
-                row.ActorId.ToString(), row.Reason, row.CreatedAt)).ToArray());
+                row.ActorId.ToString(), row.Reason, row.CreatedAt, names.GetValueOrDefault(row.ActorId))).ToArray());
         }
 
         var rows = await cycles.OrderBy(row => row.Code).ToArrayAsync(token);
@@ -62,9 +63,11 @@ internal sealed partial class PostgresAgriculturalFarms
             from link in database.Set<AgriculturalCycleUnitRow>().AsNoTracking()
             join unit in database.Set<AgriculturalProductionUnitRow>().AsNoTracking()
                 on new { link.OrganizationId, Id = link.ProductionUnitId } equals new { unit.OrganizationId, unit.Id }
+            join farm in database.Set<AgriculturalFarmRow>().AsNoTracking()
+                on new { unit.OrganizationId, Id = unit.FarmId } equals new { farm.OrganizationId, farm.Id }
             where link.OrganizationId == organizationId && ids.Contains(link.CycleId)
             orderby link.Id
-            select new { Link = link, unit.FarmId }).ToArrayAsync(token)).ToLookup(row => row.Link.CycleId);
+            select new { Link = link, unit.FarmId, unit.Name, FarmName = farm.Name }).ToArrayAsync(token)).ToLookup(row => row.Link.CycleId);
         var plantings = (await (
             from planting in database.Set<AgriculturalCyclePlantingRow>().AsNoTracking()
             join link in database.Set<AgriculturalCycleUnitRow>().AsNoTracking()
@@ -72,6 +75,8 @@ internal sealed partial class PostgresAgriculturalFarms
             where planting.OrganizationId == organizationId && ids.Contains(link.CycleId)
             orderby planting.Id
             select planting).ToArrayAsync(token)).ToLookup(planting => planting.CycleUnitId);
+        var cropNames = await database.Set<AgriculturalCropRow>().AsNoTracking().Where(c => c.OrganizationId == organizationId)
+            .ToDictionaryAsync(c => c.Id, c => c.Name, token);
         var reopenableFarms = scope.Role == "admin" ? [] : (await (
             from grant in database.Set<AgriculturalFarmGrantRow>().AsNoTracking()
             join membership in access.ActiveMemberships(actor)
@@ -84,7 +89,10 @@ internal sealed partial class PostgresAgriculturalFarms
                 new CycleUnit(unit.Link.ProductionUnitId, plantings[unit.Link.Id].Select(ToPlanting).ToArray())).ToArray(),
                 row.ExpectsHarvest, row.PlannedStart, row.PlannedEnd, row.Notes), row.State,
             ProductionCycle.Destinations(row.State, row.ExpectsHarvest, scope.Role == "admin" ||
-                cycleUnits[row.Id].All(unit => reopenableFarms.Contains(unit.FarmId))))).ToArray();
+                cycleUnits[row.Id].All(unit => reopenableFarms.Contains(unit.FarmId))),
+            cycleUnits[row.Id].Select(u => new CycleUnitNames(u.Link.ProductionUnitId, u.Name, u.FarmId, u.FarmName,
+                plantings[u.Link.Id].Select(p => p.CropId).Distinct().ToDictionary(id => id, id => cropNames[id])))
+                .ToArray())).ToArray();
     }
 
     private static Planting ToPlanting(AgriculturalCyclePlantingRow row) =>

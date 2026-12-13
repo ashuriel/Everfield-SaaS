@@ -28,6 +28,7 @@ internal sealed record SetupProgress(string Status, string[] MissingSteps, bool 
             missing.ToArray(), missing.Count == 0);
     }
 }
+internal sealed record ScopedUnit(Guid Id, int Version, Guid FarmId, ProductionUnit Data);
 internal sealed record FarmGrant(Guid FarmId, bool CanReopen = false);
 internal sealed record FarmScopes([property: JsonRequired] int Version, FarmGrant[] Farms);
 internal sealed record Planting(Guid CropId, Guid? VarietyId = null, DateOnly? EstablishmentDate = null,
@@ -36,7 +37,10 @@ internal sealed record Planting(Guid CropId, Guid? VarietyId = null, DateOnly? E
 internal sealed record CycleUnit(Guid UnitId, Planting[] Crops);
 internal sealed record CyclePlan(string Code, string Name, CycleUnit[] Units, bool ExpectsHarvest = true,
     DateOnly? PlannedStart = null, DateOnly? PlannedEnd = null, string? Notes = null);
-internal sealed record CycleResponse(Guid Id, int Version, CyclePlan Data, string State, string[] AllowedTransitions);
+internal sealed record CycleUnitNames(Guid UnitId, string UnitName, Guid FarmId, string FarmName,
+    Dictionary<Guid, string> CropNames);
+internal sealed record CycleResponse(Guid Id, int Version, CyclePlan Data, string State, string[] AllowedTransitions,
+    CycleUnitNames[] UnitNames);
 internal sealed record Transition(int Version, string Target, string? Reason = null);
 internal sealed record CycleEvent(int Version, string? Previous, string Target, string ActorId,
-    string? Reason, DateTimeOffset At);
+    string? Reason, DateTimeOffset At, string? ActorName = null);

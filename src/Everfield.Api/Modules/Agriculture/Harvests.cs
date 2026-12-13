@@ -45,7 +45,7 @@ internal sealed partial class AgriculturalOperations
         {
             var lot = input.Lots[i];
             var field = $"lots[{i}]";
-            if (lot is null || Blank(lot.Code) || lot.Code.Length > 64 || !codes.Add(lot.Code.Trim()) ||
+            if (lot is null || Blank(lot.Code) || lot.Code!.Length > 64 || !codes.Add(lot.Code.Trim()) ||
                 lot.Produced <= 0 || !FitsNumeric(lot.Produced) ||
                 new[] { lot.Marketable, lot.Rejected, lot.Waste }.Any(v => v < 0 || !FitsNumeric(v)) ||
                 lot.Marketable + lot.Rejected + lot.Waste != lot.Produced)
@@ -64,7 +64,7 @@ internal sealed partial class AgriculturalOperations
                 item.Data.UnitId, field, out _) is { } error) return error;
             produced += lot.Produced;
         }
-        if (Store.Harvests.Values.Any(h => h.Id != id && h.Data.HarvestData.Lots.Any(l => codes.Contains(l.Code.Trim()))))
+        if (Store.Harvests.Values.Any(h => h.Id != id && h.Data.HarvestData.Lots.Any(l => codes.Contains(l.Code!.Trim()))))
             return CodeConflict();
         return produced == total.Value ? null : Invalid("total", "La suma de lotes difiere de la producción.");
     }
@@ -80,9 +80,17 @@ internal sealed partial class AgriculturalOperations
         }
         IResult Save()
         {
+            if (body.Lots != null)
+            {
+                var lots = body.Lots.Select((lot, index) => lot is { Code: null }
+                    ? lot with { Code = old?.Data.HarvestData.Lots.ElementAtOrDefault(index)?.Code
+                        ?? $"L-{Guid.NewGuid():N}" } : lot).ToArray();
+                body = body with { Lots = lots };
+            }
             if (ValidateHarvest(body, id, out var normalized) is { } error) return error;
-            var lines = body.Lots.Select(_ => new HarvestLine(Guid.CreateVersion7(), null, null)).ToArray();
-            var row = Record(new Harvest(data.Units[body.UnitId].FarmId, normalized, lines), "borrador", old);
+            normalized = normalized with { Lots = normalized.Lots.Select(l => l with { Quality = l.Quality ?? "standard" }).ToArray() };
+            var lines = normalized.Lots.Select(_ => new HarvestLine(Guid.CreateVersion7(), null, null)).ToArray();
+            var row = Record(new Harvest(data.Units[body.UnitId].FarmId, normalized, lines, data.Name(body.ResponsibleUserId)), "borrador", old);
             Store.Harvests[row.Id] = row;
             return Tagged(h, row, row.Version, old == null ? row.Id : null);
         }

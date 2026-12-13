@@ -163,3 +163,14 @@ Los cambios que afecten registros históricos SHALL conservar su origen y seguir
 #### Scenario: Fallo parcial
 - **WHEN** falla un cambio vinculado antes de completar la confirmación
 - **THEN** se revierten los efectos de la operación y permanecen coherentes los registros anteriores
+
+### Requirement: Integración persistente con KAN-29
+La API SHALL generar códigos de lote omitidos y referencias internas de venta únicas y estables, conservar el saldo por línea y el costo por trabajador y recuperar los resultados después de reiniciar.
+
+#### Scenario: Reintento y compensación
+- **WHEN** se repite una confirmación o falla una línea
+- **THEN** se recupera el recibo original autorizado o se revierte toda la operación fallida
+
+#### Scenario: Encargado consulta movimientos
+- **WHEN** solicita el historial operativo de sus fincas
+- **THEN** puede ver actor, saldo del lote y total del artículo en su ámbito sin ventas, compradores, reversiones comerciales ni acceso a altas del catálogo

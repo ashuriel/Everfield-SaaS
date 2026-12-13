@@ -4,10 +4,9 @@ info:
   version: 1.0.0
   description: |
     Contrato de identidad y organizaciones. El alta de organizaciones requiere
-    PostgreSQL. En ese perfil se pueden asignar admin y member, con UUID de
-    usuario, organización y membresía. La demo en memoria usa identificadores
-    opacos de prueba y admite también farm_manager. Las asignaciones por finca
-    se describen en agriculture.v1.json. Su persistencia depende de KAN-26, tarea 2.1.
+    PostgreSQL. Ambos perfiles admiten admin, member y farm_manager. PostgreSQL usa UUID
+    y la demo identificadores opacos. Las asignaciones de finca se describen en agriculture.v1.json.
+    El permiso canCreateOrganizations corresponde a la cuenta y se comprueba en el servidor.
 
     Flujo del navegador por HTTPS y desde el mismo origen:
     1. Consultar /identity/csrf y conservar el token de la respuesta.
@@ -81,7 +80,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
-              example: { userId: user-1 }
+              example: { userId: user-1, displayName: Productor demo, canCreateOrganizations: false }
         '401':
           $ref: '#/components/responses/Unauthorized'
   /identity/logout:
@@ -382,16 +381,22 @@ components:
   schemas:
     Membership:
       type: object
-      required: [id, userId, role, active]
+      required: [id, userId, username, displayName, role, active]
       properties:
         id: { type: string }
         userId: { type: string }
         role: { type: string, enum: [admin, member, farm_manager] }
         active: { type: boolean }
+        username: { type: string }
+        displayName: { type: string }
     AddMembershipRequest:
       type: object
-      required: [userId, role]
+      required: [role]
+      oneOf:
+        - required: [userId]
+        - required: [username]
       properties:
+        username: { type: string, minLength: 1, maxLength: 256 }
         userId: { type: string, minLength: 1, description: Identificador de usuario existente y activo. }
         role: { $ref: '#/components/schemas/AssignableRole' }
     ChangeMembershipRoleRequest:
@@ -402,7 +407,7 @@ components:
     AssignableRole:
       type: string
       enum: [admin, member, farm_manager]
-      description: PostgreSQL admite admin y member. Solo la demo admite farm_manager. En PostgreSQL asignar farm_manager devuelve 400.
+      description: El encargado necesita asignación explícita de fincas.
     CsrfToken:
       type: object
       required: [token]
@@ -416,9 +421,11 @@ components:
         password: { type: string, minLength: 1, maxLength: 256, format: password, writeOnly: true }
     Session:
       type: object
-      required: [userId]
+      required: [userId, displayName, canCreateOrganizations]
       properties:
         userId: { type: string }
+        displayName: { type: string }
+        canCreateOrganizations: { type: boolean }
     Organization:
       type: object
       required: [id, name, role]

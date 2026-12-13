@@ -75,11 +75,7 @@ internal sealed partial class PostgresAgriculturalFarms
         var org = scope!.Id;
         var farmIds = await farms!.Select(farm => farm.Id).ToArrayAsync(token);
         if (farmId.HasValue && !farmIds.Contains(farmId.Value)) return TypedResults.Problem(statusCode: 404);
-        var rows = database.Database.SqlQuery<StockLocationRow>($"""
-            SELECT id AS "Id", version_fila AS "Version", finca_id AS "FarmId",
-                   codigo AS "Code", nombre AS "Name", esta_activo AS "Active"
-            FROM public.ubicaciones_inventario WHERE organizacion_id = {org} AND finca_id = ANY({farmIds})
-            """);
+        var rows = StockLocations(org, farmIds);
         if (farmId.HasValue) rows = rows.Where(row => row.FarmId == farmId.Value);
         if (id.HasValue)
         {
@@ -103,14 +99,35 @@ internal sealed partial class PostgresAgriculturalFarms
         var farmIds = await farms!.Select(farm => farm.Id).ToArrayAsync(token);
         if (farmId.HasValue && !farmIds.Contains(farmId.Value)) return TypedResults.Problem(statusCode: 404);
 
-        var balances = database.Database.SqlQuery<StockBalance>($"""
+        var balances = StockBalances(org, farmIds);
+        if (farmId.HasValue) balances = balances.Where(row => row.FarmId == farmId.Value);
+        if (itemId.HasValue) balances = balances.Where(row => row.ItemId == itemId.Value);
+        if (locationId.HasValue) balances = balances.Where(row => row.LocationId == locationId.Value);
+        if (lotId.HasValue) balances = balances.Where(row => row.LotId == lotId.Value);
+        return TypedResults.Ok(await balances.OrderBy(row => row.Id).ToArrayAsync(token));
+    }
+
+    private IQueryable<StockLocationRow> StockLocations(Guid org, Guid[] farmIds) =>
+        database.Database.SqlQuery<StockLocationRow>($"""
+            SELECT id AS "Id", version_fila AS "Version", finca_id AS "FarmId",
+                   codigo AS "Code", nombre AS "Name", esta_activo AS "Active"
+            FROM public.ubicaciones_inventario WHERE organizacion_id = {org} AND finca_id = ANY({farmIds})
+            """);
+
+    private IQueryable<StockBalance> StockBalances(Guid org, Guid[] farmIds) =>
+        database.Database.SqlQuery<StockBalance>($"""
             SELECT b.id AS "Id", b.articulo_catalogo_id AS "ItemId", b.ubicacion_id AS "LocationId",
                    location.finca_id AS "FarmId", b.unidad_medida_id AS "UnitId", b.lote_cosecha_id AS "LotId",
                    COALESCE(lote.codigo_lote, b.codigo_lote_proveedor) AS "LotCode",
-                   harvest.ciclo_produccion_id AS "CycleId", b.cantidad_disponible AS "Available"
+                   harvest.ciclo_produccion_id AS "CycleId", b.cantidad_disponible AS "Available",
+                   item.nombre AS "ItemName", location.nombre AS "LocationName", farm.nombre AS "FarmName",
+                   measure.nombre AS "UnitName"
             FROM public.saldos_inventario b
             JOIN public.ubicaciones_inventario location
               ON (location.organizacion_id, location.id) = (b.organizacion_id, b.ubicacion_id)
+            JOIN public.fincas farm ON (farm.organizacion_id,farm.id)=(b.organizacion_id,location.finca_id)
+            JOIN public.articulos_catalogo item ON (item.organizacion_id,item.id)=(b.organizacion_id,b.articulo_catalogo_id)
+            JOIN public.unidades_medida measure ON (measure.organizacion_id,measure.id)=(b.organizacion_id,b.unidad_medida_id)
             LEFT JOIN public.lotes_cosecha lote
               ON (lote.organizacion_id, lote.id) = (b.organizacion_id, b.lote_cosecha_id)
             LEFT JOIN public.cosechas harvest
@@ -128,12 +145,6 @@ internal sealed partial class PostgresAgriculturalFarms
                    )
               ))
             """);
-        if (farmId.HasValue) balances = balances.Where(row => row.FarmId == farmId.Value);
-        if (itemId.HasValue) balances = balances.Where(row => row.ItemId == itemId.Value);
-        if (locationId.HasValue) balances = balances.Where(row => row.LocationId == locationId.Value);
-        if (lotId.HasValue) balances = balances.Where(row => row.LotId == lotId.Value);
-        return TypedResults.Ok(await balances.OrderBy(row => row.Id).ToArrayAsync(token));
-    }
 
     private IQueryable<CatalogStockRow> InventoryItems(Guid org) => database.Database.SqlQuery<CatalogStockRow>($"""
         SELECT id AS "Id", version_fila AS "Version", sku AS "Sku", nombre AS "Name",

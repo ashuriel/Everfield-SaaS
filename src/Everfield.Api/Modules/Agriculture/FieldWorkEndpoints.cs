@@ -2,7 +2,7 @@ namespace Everfield.Api.Modules.Agriculture;
 
 internal static partial class AgricultureEndpoints
 {
-    private static void MapFieldWork(RouteGroupBuilder group)
+    private static RouteGroupBuilder MapActivities(RouteGroupBuilder group)
     {
         group.MapGet("/farms/{farmId:guid}/activity-inputs", (HttpContext h, string organizationId, Guid farmId) =>
             Run(h, organizationId, s => s.Supplies(farmId)))
@@ -18,8 +18,8 @@ internal static partial class AgricultureEndpoints
         activities.MapGet("/{recordId:guid}", (HttpContext h, string organizationId, Guid recordId) =>
             Run(h, organizationId, s => s.GetActivity(recordId))).Read<FieldActivity>("getActivity");
         activities.MapPost("", (HttpContext h, string organizationId, ActivityData body) =>
-            Run(h, organizationId, s => s.SaveActivity(Path(h), body)))
-            .Write<FieldActivity>("createActivity", 201)
+            Run(h, organizationId, s => s.CreateActivity(h, Path(h), body)))
+            .Write<FieldActivity>("createActivity", 201).Headers(key: true, tagged: false, optional: true)
             .WithDescription("Tipos admitidos: siembra, riego, fertilizacion, proteccion_cultivo, inspeccion, " +
                 "mantenimiento, cosecha y general. Se exige unitId y se admite cycleId si contiene la unidad. " +
                 "Usar plannedStart en planificado y actualStart en en_progreso o completado. Las líneas nuevas omiten id.");
@@ -29,11 +29,17 @@ internal static partial class AgricultureEndpoints
             .WithDescription("Reemplaza una labor sin confirmar con la versión leída. Conservar los id de líneas existentes. " +
                 "El estado cancelado impide cambios posteriores.");
         activities.MapPost("/{recordId:guid}/confirm", (HttpContext h, string organizationId, Guid recordId,
-            ConfirmActivity body) => Run(h, organizationId, s => s.Confirm(recordId, body)))
+            ConfirmActivity body) => Run(h, organizationId, s => s.ConfirmRequest(h, recordId, body), body.IdempotencyKey))
             .Write<FieldActivity>("confirmActivity")
             .WithDescription("Confirmar desde completado. Repetir version e idempotencyKey (UUID) en reintentos. " +
                 "Si falta un insumo se devuelve 409 con itemId y available sin aplicar ningún consumo.");
 
+        return activities;
+    }
+
+    private static void MapFieldWork(RouteGroupBuilder group)
+    {
+        var activities = MapActivities(group);
         var incidents = group.MapGroup("/incidents");
         incidents.MapGet("", (HttpContext h, string organizationId, Guid? cycleId, Guid? unitId) =>
             Run(h, organizationId, s => s.Incidents(cycleId, unitId))).Read<FieldIncident[]>("listIncidents");

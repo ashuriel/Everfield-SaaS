@@ -133,8 +133,16 @@ internal sealed partial class PostgresAgriculturalFarms
         if (adminOnly && scope!.Role != "admin") return TypedResults.Problem(statusCode: 403);
         try
         {
+            // Bound cleanup work per write and keep the key, request hash and resource reference.
+            await database.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE public.claves_idempotencia SET cuerpo_respuesta=NULL WHERE organizacion_id={organizationId}
+                AND id IN (SELECT id FROM public.claves_idempotencia WHERE organizacion_id={organizationId}
+                    AND fecha_expiracion <= now() AND cuerpo_respuesta IS NOT NULL
+                    ORDER BY fecha_expiracion,id LIMIT 50 FOR UPDATE SKIP LOCKED)
+                """, token);
             var result = await create(scope!, farms!, token);
-            await transaction.CommitAsync(token);
+            if (result is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 })
+                await transaction.CommitAsync(token);
             return result;
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException

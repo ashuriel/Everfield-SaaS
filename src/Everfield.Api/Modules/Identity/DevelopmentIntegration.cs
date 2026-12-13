@@ -13,6 +13,17 @@ internal sealed class DevelopmentIntegration(string password) : IIdentityAccount
     internal const string ProducerId = "user-1";
     internal const string EmptyAccountId = "user-2";
     internal const string AdministratorId = "user-3";
+    internal static readonly IReadOnlyDictionary<string, (string Username, string DisplayName)> Profiles =
+        new Dictionary<string, (string, string)>
+        {
+            [ProducerId] = ("productor.demo", "Productor demo"),
+            [EmptyAccountId] = ("sin-organizaciones.demo", "Cuenta sin organización"),
+            [AdministratorId] = ("administrador.demo", "Administrador demo")
+        };
+
+    internal static string? FindAccount(string? username) => Profiles.FirstOrDefault(pair =>
+        string.Equals(pair.Value.Username, username?.Trim(), StringComparison.OrdinalIgnoreCase)).Key;
+
     private readonly byte[] passwordHash = SHA256.HashData(Encoding.UTF8.GetBytes(password));
 
 

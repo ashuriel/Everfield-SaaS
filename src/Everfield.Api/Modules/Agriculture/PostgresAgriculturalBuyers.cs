@@ -52,7 +52,7 @@ internal sealed partial class PostgresAgriculturalFarms
                 var tag = http.Request.Headers.IfMatch.ToString();
                 if (tag.Length == 0) return TypedResults.Problem(statusCode: 428, detail: "Se requiere If-Match.");
                 if (tag != VersionTag(current.Version))
-                    return TypedResults.Problem(statusCode: 412, detail: "La versión cambió. Vuelve a consultar el recurso.");
+                    return TypedResults.Problem(statusCode: 412, type: ProblemTypes.Version, detail: "La versión cambió. Vuelve a consultar el recurso.");
                 previousVersion = current.Version;
             }
 
@@ -95,7 +95,7 @@ internal sealed partial class PostgresAgriculturalFarms
                         esta_activo = {buyer.Active}, modificado_por_usuario_id = {actor}
                     WHERE organizacion_id = {org} AND id = {target} AND version_fila = {previousVersion}
                     """, token);
-                if (changed == 0) return TypedResults.Problem(statusCode: 412);
+                if (changed == 0) return TypedResults.Problem(statusCode: 412, type: ProblemTypes.Version);
             }
 
             var result = (await buyers.SingleAsync(row => row.Id == target, token)).Resource();

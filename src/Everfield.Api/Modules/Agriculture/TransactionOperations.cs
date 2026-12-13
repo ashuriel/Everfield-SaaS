@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Everfield.Api.Modules.Agriculture;
 
-// Owned by one organization and accessed only under DevelopmentOrganizations.InScope.
+// One tenant per demo session or per PostgreSQL unit of work.
 internal sealed class TransactionData
 {
     internal Dictionary<Guid, Resource<InventoryItem>> Items { get; } = [];
@@ -38,7 +38,7 @@ internal sealed partial class AgriculturalOperations
 
     private Trade<T> Record<T>(T value, string state, Trade<T>? previous = null, string? reason = null)
     {
-        var change = new TradeEvent(state, access.ActorId, clock.GetUtcNow(), reason);
+        var change = new TradeEvent(state, access.ActorId, clock.GetUtcNow(), reason, data.Name(access.ActorId));
         return new(previous?.Id ?? Guid.CreateVersion7(), (previous?.Version ?? 0) + 1, state, value,
             [.. previous?.History ?? [], change]);
     }
@@ -48,25 +48,29 @@ internal sealed partial class AgriculturalOperations
         var tag = http.Request.Headers.IfMatch.ToString();
         if (tag.Length == 0) return TypedResults.Problem(statusCode: 428, detail: "Se requiere If-Match.");
         return tag == $"\"{version}\"" ? null :
-            TypedResults.Problem(statusCode: 412, detail: "La versión cambió. Vuelve a consultar el recurso.");
+            TypedResults.Problem(statusCode: 412, type: ProblemTypes.Version, detail: "La versión cambió. Vuelve a consultar el recurso.");
     }
 
     // Authorize the target before calling this method. A successful retry uses the
     // original precondition, even though the first command advanced the version.
     private IResult Command(HttpContext http, string operation, object? payload, Func<IResult> execute,
-        Guid? target = null, int? version = null)
+        Guid? target = null, int? version = null, string? suppliedKey = null)
     {
-        var key = http.Request.Headers["Idempotency-Key"].ToString();
+        var key = suppliedKey ?? http.Request.Headers["Idempotency-Key"].ToString();
         if (key.Length is < 8 or > 255 || key.Any(c => c is < '!' or > '~' or ','))
             return Invalid("Idempotency-Key", "Envía una clave única de 8 a 255 caracteres, por ejemplo un UUID.");
         var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { access.ActorId, target, tag = http.Request.Headers.IfMatch.ToString(), payload })));
+        if (operation == "labores.confirmar" && payload is ConfirmActivity command)
+            hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+                FormattableString.Invariant($"{access.ActorId}:{target:D}:{command.Version}"))));
         if (Store.Receipts.TryGetValue((operation, key), out var receipt))
         {
             if (hash != receipt.Hash) return Conflict("La clave ya pertenece a otra solicitud.");
             // Creation commands can also be retried after losing access to a farm.
             var allowed = (receipt.Result as IValueHttpResult)?.Value switch
             {
+                FieldActivity a => VisibleActivity(a.Data),
                 Trade<Harvest> h => VisibleWork(h.Data.HarvestData.UnitId, h.Data.HarvestData.CycleId),
                 Trade<CostEntry> c => VisibleCost(c.Data.Cost),
                 _ => access.Admin

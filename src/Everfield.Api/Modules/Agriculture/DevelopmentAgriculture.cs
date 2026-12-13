@@ -31,6 +31,8 @@ internal sealed class DevelopmentAgriculture : IAgriculturalSession
                 return TypedResults.Problem(statusCode: 403);
             if (!tenants.TryGetValue(organizationId, out var data))
                 tenants[organizationId] = data = CreateTenant();
+            foreach (var membership in organization.Memberships.Values)
+                data.Names[membership.UserId] = membership.DisplayName;
             var access = new AgriculturalAccess(actor, member.Role == "admin",
                 data.Grants.GetValueOrDefault(member.Id)?.Farms ?? [],
                 userId => organization.ActiveMembership(userId) is not null,

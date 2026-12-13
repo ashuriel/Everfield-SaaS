@@ -68,6 +68,11 @@ internal sealed partial class AgriculturalOperations
         IResult Save()
         {
             if (ValidateSale(input, out var sale) is { } error) return error;
+            var reference = old?.Data.Reference;
+            while (reference == null || Store.Sales.Values.Any(s => s.Id != id && s.Data.Reference == reference))
+                reference = "V-" + System.Security.Cryptography.RandomNumberGenerator.GetString(
+                    "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 8);
+            sale = sale with { Reference = reference, ResponsibleName = data.Name(input.ResponsibleUserId) };
             var row = Record(sale, "borrador", old);
             Store.Sales[row.Id] = row;
             return Tagged(h, row, row.Version, old == null ? row.Id : null);

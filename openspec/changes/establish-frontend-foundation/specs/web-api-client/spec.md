@@ -129,3 +129,10 @@ En desarrollo, la aplicación SHALL enviar todas las solicitudes a la API real y
 #### Scenario: Compilación de producción
 - **WHEN** se compila la aplicación para producción
 - **THEN** el resultado no incluye MSW ni datos simulados
+
+### Requirement: Compatibilidad con el contrato de integración
+La API SHALL conservar los identificadores y admitir un único selector de usuario por ID o nombre al crear una membresía. La sesión indica nombre visible y permiso de creación de organizaciones.
+
+#### Scenario: Compatibilidad del cliente
+- **WHEN** administración consulta personas o el cliente recibe un error de existencias, versión o CSRF
+- **THEN** obtiene nombres visibles dentro del ámbito o un tipo de error estable con traceId

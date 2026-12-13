@@ -3,6 +3,8 @@ namespace Everfield.Api.Modules.Agriculture;
 // All lookups below are local to one authorized organization.
 internal sealed class AgriculturalData(Measurement[] measurements)
 {
+    internal Dictionary<string, string> Names { get; } = [];
+    internal string? Name(string userId) => Names.GetValueOrDefault(userId);
     internal Measurement[] Measurements { get; } = measurements;
     internal Dictionary<Guid, Resource<Farm>> Farms { get; } = [];
     internal Dictionary<Guid, (Guid FarmId, Resource<ProductionUnit> Unit)> Units { get; } = [];
@@ -87,12 +89,21 @@ internal sealed partial class AgriculturalOperations(AgriculturalData data, Agri
         if (Location(farm.Area, farm.Gps) is { } error) return error;
         var row = new Resource<Farm>(id ?? Guid.CreateVersion7(), (version ?? 0) + 1,
             farm with { Name = farm.Name.Trim(), Locality = farm.Locality.Trim() });
-        if (id is null) SeedStock(row.Id);
         data.Farms[row.Id] = row;
+        if (id is null) SeedStock(row.Id);
         return Saved(path, row);
     }
 
     private bool VisibleFarm(Guid farmId) => access.CanAccess(farmId) && data.Farms.ContainsKey(farmId);
+
+    internal IResult OrganizationUnits(Guid? farmId, bool? active)
+    {
+        if (farmId is Guid farm && !VisibleFarm(farm)) return Missing();
+        return TypedResults.Ok(data.Units.Values.Where(u => VisibleFarm(u.FarmId) &&
+            (farmId == null || u.FarmId == farmId) && (active == null || u.Unit.Data.Active == active))
+            .Select(u => new ScopedUnit(u.Unit.Id, u.Unit.Version, u.FarmId, u.Unit.Data))
+            .OrderBy(u => u.FarmId).ThenBy(u => u.Data.Code).ToArray());
+    }
 
     internal IResult Units(Guid farmId) => VisibleFarm(farmId)
         ? TypedResults.Ok(data.Units.Values.Where(u => u.FarmId == farmId).Select(u => u.Unit).ToArray()) : Missing();

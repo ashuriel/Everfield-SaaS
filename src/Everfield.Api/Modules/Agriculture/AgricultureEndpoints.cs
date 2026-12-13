@@ -11,9 +11,15 @@ internal interface IAgriculturalSession
 
 internal static partial class AgricultureEndpoints
 {
-    private static Task<IResult> Run(HttpContext http, string organizationId, Func<AgriculturalOperations, IResult> action) =>
-        http.RequestServices.GetRequiredService<IAgriculturalSession>().ExecuteAsync(
+    private static Task<IResult> Run(HttpContext http, string organizationId, Func<AgriculturalOperations, IResult> action, Guid? confirmationKey = null) =>
+        http.RequestServices.GetService<PostgresAgriculturalFarms>() is { } postgres
+            ? postgres.ExecuteDomainAsync(http, organizationId, action, confirmationKey)
+            : http.RequestServices.GetRequiredService<IAgriculturalSession>().ExecuteAsync(
             http.User.FindFirstValue(ClaimTypes.NameIdentifier)!, organizationId, action, http.RequestAborted);
+
+    private static void MapOrganizationUnits(RouteGroupBuilder group) =>
+        group.MapGet("/production-units", (HttpContext h, string organizationId, Guid? farmId, bool? active) =>
+            Run(h, organizationId, s => s.OrganizationUnits(farmId, active))).Read<ScopedUnit[]>("listOrganizationProductionUnits");
 
     private static string Path(HttpContext http) => http.Request.Path.Value!.TrimEnd('/');
 
@@ -27,7 +33,7 @@ internal static partial class AgricultureEndpoints
             http.Response.Headers.CacheControl = "no-store";
             if (!HttpMethods.IsGet(http.Request.Method) &&
                 !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
-                return TypedResults.Problem(statusCode: 400, detail: "A valid CSRF token is required.");
+                return TypedResults.Problem(statusCode: 400, type: ProblemTypes.Csrf, detail: "A valid CSRF token is required.");
             return await next(context);
         });
         group.MapGet("/setup", (HttpContext http, string organizationId, PostgresAgriculturalFarms service) =>
@@ -69,18 +75,10 @@ internal static partial class AgricultureEndpoints
             service.CreateCycleAsync(http, organizationId, body)).Write<CycleResponse>("createCycle", 201);
         cycles.MapPost("/{cycleId:guid}/transitions", (HttpContext http, string organizationId, Guid cycleId, Transition body, PostgresAgriculturalFarms service) =>
             service.ChangeCycleStateAsync(http, organizationId, cycleId, body)).Write<CycleResponse>("transitionCycle");
-        var activities = group.MapGroup("/activities");
-        activities.MapGet("", (HttpContext http, string organizationId, Guid? cycleId, Guid? unitId,
-            DateOnly? date, string? type, string? state, PostgresAgriculturalFarms service) =>
-            service.ReadActivitiesAsync(http, organizationId, null, cycleId, unitId, date, type, state))
-            .Read<FieldActivity[]>("listActivities");
-        activities.MapGet("/{recordId:guid}", (HttpContext http, string organizationId, Guid recordId, PostgresAgriculturalFarms service) =>
-            service.ReadActivitiesAsync(http, organizationId, recordId)).Read<FieldActivity>("getActivity");
-        activities.MapPost("", (HttpContext http, string organizationId, ActivityData body, PostgresAgriculturalFarms service) =>
-            service.CreateActivityAsync(http, organizationId, body)).Write<FieldActivity>("createActivity", 201);
-        activities.MapPost("/{recordId:guid}/confirm", (HttpContext http, string organizationId, Guid recordId,
-            ConfirmActivity body, PostgresAgriculturalFarms service) =>
-            service.ConfirmActivityAsync(http, organizationId, recordId, body)).Write<FieldActivity>("confirmActivity");
+        MapActivities(group);
+        MapTransactions(group, persistent: true);
+        MapReporting(group);
+        MapOrganizationUnits(group);
         var scopes = group.MapGroup("/memberships/{membershipId}/farm-scopes");
         scopes.MapGet("", (HttpContext http, string organizationId, string membershipId, PostgresFarmScopes service) =>
             service.ExecuteAsync(http, organizationId, membershipId, null)).Read<FarmScopes>("getFarmScopes");
@@ -122,10 +120,11 @@ internal static partial class AgricultureEndpoints
             http.Response.Headers.CacheControl = "no-store";
             if (!HttpMethods.IsGet(http.Request.Method) &&
                 !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
-                return TypedResults.Problem(statusCode: 400, detail: "A valid CSRF token is required.");
+                return TypedResults.Problem(statusCode: 400, type: ProblemTypes.Csrf, detail: "A valid CSRF token is required.");
             return await next(context);
         });
 
+        MapOrganizationUnits(group);
         MapFieldWork(group);
         MapTransactions(group);
         MapReporting(group);

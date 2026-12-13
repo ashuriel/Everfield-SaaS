@@ -81,11 +81,15 @@
 
 ## Intervenciones
 
+Aníbal confirmó el 13 de diciembre de 2026 la delegación de la API y el alcance de permisos de la pantalla actual. Los acuerdos se verifican por separado de las pantallas.
+
 | Estado | Responsable | Tarea y referencia | Acción | Verificación |
 |--------|-------------|--------------------|--------|--------------|
-| Pendiente | Líder de backend (por confirmar) | 8.2, `backend-needs.md` 10, 11, 16 y 18 | Decidir si `agriculture.v1.json` añade nombres de persona, referencia de venta, consultas agregadas y saldo total del artículo | Regenerar tipos y retirar la solución provisional del adaptador afectado |
-| Pendiente | Líder de backend y PO (por confirmar) | 8.2 y 8.4, `backend-needs.md` 12 y 17 | Decidir si `farm_manager` puede ver movimientos y crear cultivo, artículo y comprador | Prueba de Miembros con `farm_manager` y detalle de artículo sin 403 |
-| Pendiente | Líder de backend (por confirmar) | 8.2, `backend-needs.md` 13, 14 y 15 | Decidir `Idempotency-Key` en `POST activities`, código de lote en el servidor y URIs de `type` en Problem Details | Pruebas de labor y cosecha sin las soluciones provisionales |
+| Resuelto | Aníbal · Backend | 8.2, `backend-needs.md` 10, 11, 16 y 18 | Incorporar nombres de persona, referencia de venta, consultas agregadas y saldo total del artículo. Implementado localmente según el alcance confirmado por Aníbal el 13 de diciembre de 2026. | [Contrato y pruebas](../implement-functional-alpha/tasks.md#verificación-local-del-13-de-diciembre). |
+| Resuelto | Aníbal · Backend | 8.2 y 8.4, `backend-needs.md` 12 y 17 | Permitir asignar farm_manager y consultar solo movimientos operativos de fincas asignadas. Reservar altas de catálogo y compradores a administración. Implementado localmente según el alcance confirmado por Aníbal el 13 de diciembre de 2026. | [Contrato y pruebas](../implement-functional-alpha/tasks.md#verificación-local-del-13-de-diciembre). |
+| Resuelto | Aníbal · Backend | 8.2, `backend-needs.md` 13, 14 y 15 | Incorporar `Idempotency-Key` opcional en `POST activities`, código de lote en el servidor y URIs de `type` en Problem Details. Implementado localmente según el alcance confirmado por Aníbal el 13 de diciembre de 2026. | [Contrato y pruebas](../implement-functional-alpha/tasks.md#verificación-local-del-13-de-diciembre). |
+| Resuelto | Aníbal · Backend | 8.2 · necesidades 1–4 | Ampliar sesión y membresías con nombres, permiso de creación y alta por usuario o ID. Implementado localmente según el alcance confirmado por Aníbal el 13 de diciembre de 2026. | [Contrato y pruebas](../implement-functional-alpha/tasks.md#verificación-local-del-13-de-diciembre). |
+| Pendiente | Luis · Frontend | 8.2 y 8.4 · KAN-29 | Regenerar tipos e integrar las respuestas y unidades agregadas según [acuerdos](../implement-functional-alpha/design.md#acuerdos-de-api-del-13-de-diciembre). | Probar recorrido y miembros con API real. |
 
 ## Workflow follow-up
 

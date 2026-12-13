@@ -3,10 +3,93 @@
   "info": {
     "title": "Everfield · Estructura y operaciones agrícolas",
     "version": "1.0.0",
-    "description": "KAN-26 · 2.2, 2.3, 3.3 y sección 4 en Development, datos en memoria. Usar sesión y CSRF de identidad. En 2.2 y 2.3 usar version en el cuerpo al editar. Las transiciones, la asignación de fincas y la confirmación de labor usan sus propios modelos. En 3.3 usar Idempotency-Key para POST y el ETag (con comillas) en If-Match para modificar un recurso. Responsables por userId y permisos por membershipId. productionUnitId del cultivo identifica una unidad de medida. El admin gestiona catálogos, fincas, movimientos manuales y operaciones comerciales. El farm_manager gestiona unidades, ciclos, labores, incidencias, cosechas y costos y consulta saldos en sus fincas asignadas. Puede exportar los reportes operativos de su alcance. Ventas, compradores e ingresos solo para administración. Las respuestas de error Problem Details incluyen traceId. Un ciclo requiere acceso a todas sus fincas."
+    "description": "KAN-26 y KAN-29. Contrato completo de Development. PostgreSQL excluye PUT de finca, unidad, cultivo y ciclo, variedades, incidencias y evidencias. Usar sesión y CSRF de identidad. En 2.2 y 2.3 usar version en el cuerpo al editar. Las transiciones, la asignación de fincas y la confirmación de labor usan sus propios modelos. En 3.3 usar Idempotency-Key para POST y el ETag (con comillas) en If-Match para modificar un recurso. Responsables por userId y permisos por membershipId. productionUnitId del cultivo identifica una unidad de medida. El admin gestiona catálogos, fincas, movimientos manuales y operaciones comerciales. El farm_manager gestiona unidades, ciclos, labores, incidencias, cosechas y costos y consulta saldos y movimientos operativos en sus fincas asignadas. POST de labor admite Idempotency-Key opcional. En cosechas el código de lote puede omitirse. Las ventas incluyen una referencia interna no fiscal. Puede exportar los reportes operativos de su alcance. Ventas, compradores e ingresos solo para administración. Las respuestas de error Problem Details incluyen traceId. Los tipos urn:everfield:problem:insufficient-stock, urn:everfield:problem:stale-version y urn:everfield:problem:invalid-csrf distinguen faltantes, versión y CSRF. Los tipos urn:everfield:problem:insufficient-stock, urn:everfield:problem:stale-version y urn:everfield:problem:invalid-csrf distinguen faltantes, versión y CSRF. Los tipos urn:everfield:problem:insufficient-stock, urn:everfield:problem:stale-version y urn:everfield:problem:invalid-csrf distinguen faltantes, versión y CSRF. Un ciclo requiere acceso a todas sus fincas."
   },
   "servers": [{"url":"/"}],
   "paths": {
+    "/api/v1/organizations/{organizationId}/production-units": {
+      "get": {
+        "tags": [
+          "Agriculture"
+        ],
+        "operationId": "listOrganizationProductionUnits",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "farmId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScopedUnit"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/farms/{farmId}/activity-inputs": {
       "get": {
         "tags": ["Agriculture"],
@@ -159,46 +242,220 @@
     },
     "/api/v1/organizations/{organizationId}/activities": {
       "get": {
-        "tags": ["Agriculture"],
+        "tags": [
+          "Agriculture"
+        ],
         "description": "El día corresponde al inicio real o previsto en America/Santo_Domingo.",
         "operationId": "listActivities",
         "parameters": [
-          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
-          {"name":"cycleId","in":"query","schema":{"type":"string","format":"uuid"}},
-          {"name":"unitId","in":"query","schema":{"type":"string","format":"uuid"}},
-          {"name":"date","in":"query","schema":{"type":"string","format":"date"}},
-          {"name":"type","in":"query","schema":{"type":"string"}},
-          {"name":"state","in":"query","schema":{"type":"string"}}
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cycleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "unitId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
-          "200": {"description":"OK","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/FieldActivity"}}}}},
-          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
-          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
-          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FieldActivity"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
         },
-        "security": [{"sessionCookie":[]}]
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
       },
       "post": {
-        "tags": ["Agriculture"],
+        "tags": [
+          "Agriculture"
+        ],
         "description": "Tipos admitidos: siembra, riego, fertilizacion, proteccion_cultivo, inspeccion, mantenimiento, cosecha y general. Se exige unitId y se admite cycleId si contiene la unidad. Usar plannedStart en planificado y actualStart en en_progreso o completado. Las líneas nuevas omiten id.",
         "operationId": "createActivity",
         "parameters": [
-          {"name":"organizationId","in":"path","required":true,"schema":{"type":"string"}},
-          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clave de 8 a 255 caracteres ASCII visibles, sin espacios ni comas. Reintentar con el mismo actor, recurso, contenido e If-Match original cuando corresponda.",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
-        "requestBody": {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ActivityData"}}},"required":true},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityData"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "201": {"description":"Created","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FieldActivity"}}}},
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldActivity"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad Request",
-            "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/HttpValidationProblemDetails"}}}
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           },
-          "401": {"description":"Unauthorized","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
-          "403": {"description":"Forbidden","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
-          "404": {"description":"Not Found","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}},
-          "409": {"description":"Conflict","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/ProblemDetails"}}}}
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
         },
-        "security": [{"sessionCookie":[],"csrfCookie":[]}]
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfCookie": []
+          }
+        ]
       }
     },
     "/api/v1/organizations/{organizationId}/activities/{recordId}": {
@@ -1776,6 +2033,27 @@
       "csrfCookie": {"type":"apiKey","name":"__Host-Everfield.Csrf","in":"cookie"}
     },
     "schemas": {
+      "CycleUnitNames": {
+        "required": ["unitId","unitName","farmId","farmName","cropNames"],
+        "type": "object",
+        "properties": {
+          "unitId": {"type":"string","format":"uuid"},
+          "unitName": {"type":"string"},
+          "farmId": {"type":"string","format":"uuid"},
+          "farmName": {"type":"string"},
+          "cropNames": {"type":"object","additionalProperties":{"type":"string"}}
+        }
+      },
+      "ScopedUnit": {
+        "required": ["id","version","farmId","data"],
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
+          "farmId": {"type":"string","format":"uuid"},
+          "data": {"$ref":"#/components/schemas/ProductionUnit"}
+        }
+      },
       "ActivityConsumption": {
         "required": ["inputId","movementId","itemId","quantity"],
         "type": "object",
@@ -1812,7 +2090,8 @@
           "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
           "actorId": {"type":"string"},
           "state": {"type":"string"},
-          "at": {"type":"string","format":"date-time"}
+          "at": {"type":"string","format":"date-time"},
+          "actorName": {"type":["null","string"]}
         }
       },
       "ActivityInput": {
@@ -1963,7 +2242,8 @@
           "target": {"type":"string"},
           "actorId": {"type":"string"},
           "reason": {"type":["null","string"]},
-          "at": {"type":"string","format":"date-time"}
+          "at": {"type":"string","format":"date-time"},
+          "actorName": {"type":["null","string"]}
         }
       },
       "CyclePlan": {
@@ -1980,14 +2260,15 @@
         }
       },
       "CycleResponse": {
-        "required": ["id","version","data","state","allowedTransitions"],
+        "required": ["id","version","data","state","allowedTransitions","unitNames"],
         "type": "object",
         "properties": {
           "id": {"type":"string","format":"uuid"},
           "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
           "data": {"$ref":"#/components/schemas/CyclePlan"},
           "state": {"type":"string"},
-          "allowedTransitions": {"type":"array","items":{"type":"string"}}
+          "allowedTransitions": {"type":"array","items":{"type":"string"}},
+          "unitNames": {"type":"array","items":{"$ref":"#/components/schemas/CycleUnitNames"}}
         }
       },
       "CycleUnit": {
@@ -2040,7 +2321,8 @@
           "version": {"pattern":"^-?(?:0|[1-9]\\d*)$","type":["integer","string"],"format":"int32"},
           "data": {"$ref":"#/components/schemas/ActivityData"},
           "history": {"type":"array","items":{"$ref":"#/components/schemas/ActivityEvent"}},
-          "consumptions": {"type":"array","items":{"$ref":"#/components/schemas/ActivityConsumption"}}
+          "consumptions": {"type":"array","items":{"$ref":"#/components/schemas/ActivityConsumption"}},
+          "responsibleName": {"type":["null","string"]}
         }
       },
       "FieldIncident": {
@@ -2056,7 +2338,12 @@
       "Harvest": {
         "required": ["farmId","harvestData","lines"],
         "type": "object",
-        "properties": {"farmId":{"type":"string","format":"uuid"},"harvestData":{"$ref":"#/components/schemas/HarvestData"},"lines":{"type":"array","items":{"$ref":"#/components/schemas/HarvestLine"}}}
+        "properties": {
+          "farmId": {"type":"string","format":"uuid"},
+          "harvestData": {"$ref":"#/components/schemas/HarvestData"},
+          "lines": {"type":"array","items":{"$ref":"#/components/schemas/HarvestLine"}},
+          "responsibleName": {"type":["null","string"]}
+        }
       },
       "HarvestData": {
         "required": ["cycleId","unitId","type","date","responsibleUserId","total","lots"],
@@ -2079,10 +2366,9 @@
         "properties": {"lotId":{"type":"string","format":"uuid"},"balanceId":{"type":["null","string"],"format":"uuid"},"movementId":{"type":["null","string"],"format":"uuid"}}
       },
       "HarvestLot": {
-        "required": ["code","itemId","locationId","produced","marketable"],
+        "required": ["itemId","locationId","produced","marketable"],
         "type": "object",
         "properties": {
-          "code": {"type":"string"},
           "itemId": {"type":"string","format":"uuid"},
           "locationId": {"type":"string","format":"uuid"},
           "produced": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["number","string"],"format":"double"},
@@ -2094,7 +2380,8 @@
           "category": {"type":["null","string"]},
           "quality": {"type":["null","string"]},
           "size": {"type":["null","string"]},
-          "condition": {"type":["null","string"]}
+          "condition": {"type":["null","string"]},
+          "code": {"type":["null","string"]}
         }
       },
       "HttpValidationProblemDetails": {
@@ -2382,7 +2669,9 @@
           "saleData": {"$ref":"#/components/schemas/SaleData"},
           "details": {"type":"array","items":{"$ref":"#/components/schemas/SaleDetail"}},
           "total": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["number","string"],"format":"double"},
-          "documentType": {"type":"string","default":"interno_no_fiscal"}
+          "documentType": {"type":"string","default":"interno_no_fiscal"},
+          "reference": {"type":["null","string"]},
+          "responsibleName": {"type":["null","string"]}
         }
       },
       "SaleData": {
@@ -2437,7 +2726,11 @@
           "lotId": {"type":["null","string"],"format":"uuid"},
           "lotCode": {"type":["null","string"]},
           "cycleId": {"type":["null","string"],"format":"uuid"},
-          "available": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["number","string"],"format":"double"}
+          "available": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["number","string"],"format":"double"},
+          "itemName": {"type":["null","string"]},
+          "locationName": {"type":["null","string"]},
+          "farmName": {"type":["null","string"]},
+          "unitName": {"type":["null","string"]}
         }
       },
       "StockCommand": {
@@ -2473,14 +2766,26 @@
           "at": {"type":"string","format":"date-time"},
           "reason": {"type":"string"},
           "originId": {"type":"string","format":"uuid"},
-          "reversalOf": {"type":["null","string"],"format":"uuid"}
+          "reversalOf": {"type":["null","string"],"format":"uuid"},
+          "actorName": {"type":["null","string"]},
+          "itemBalanceAfter": {"pattern":"^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$","type":["null","number","string"],"format":"double"},
+          "itemName": {"type":["null","string"]},
+          "locationName": {"type":["null","string"]},
+          "farmName": {"type":["null","string"]},
+          "unitName": {"type":["null","string"]}
         }
       },
       "Stream": {"type":"string","format":"binary"},
       "TradeEvent": {
         "required": ["state","actorId","at","reason"],
         "type": "object",
-        "properties": {"state":{"type":"string"},"actorId":{"type":"string"},"at":{"type":"string","format":"date-time"},"reason":{"type":["null","string"]}}
+        "properties": {
+          "state": {"type":"string"},
+          "actorId": {"type":"string"},
+          "at": {"type":"string","format":"date-time"},
+          "reason": {"type":["null","string"]},
+          "actorName": {"type":["null","string"]}
+        }
       },
       "TradeOfCostEntry": {
         "required": ["id","version","state","data","history"],

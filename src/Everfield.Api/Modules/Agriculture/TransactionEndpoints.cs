@@ -4,13 +4,16 @@ namespace Everfield.Api.Modules.Agriculture;
 
 internal static partial class AgricultureEndpoints
 {
-    private static void MapTransactions(RouteGroupBuilder group)
+    private static void MapTransactions(RouteGroupBuilder group, bool persistent = false)
     {
         var inventory = group.MapGroup("/inventory");
-        inventory.MapGet("/balances", (HttpContext h, string organizationId, Guid? farmId, Guid? itemId,
-            Guid? locationId, Guid? lotId) => Run(h, organizationId, s => s.Balances(farmId, itemId, locationId, lotId)))
-            .Read<StockBalance[]>("listStockBalances")
-            .WithDescription("Saldos por finca, ubicación, artículo y lote. Usar id como balanceId.");
+        if (!persistent)
+        {
+            inventory.MapGet("/balances", (HttpContext h, string organizationId, Guid? farmId, Guid? itemId,
+                Guid? locationId, Guid? lotId) => Run(h, organizationId, s => s.Balances(farmId, itemId, locationId, lotId)))
+                .Read<StockBalance[]>("listStockBalances")
+                .WithDescription("Saldos por finca, ubicación, artículo y lote. Usar id como balanceId.");
+        }
         inventory.MapGet("/movements", (HttpContext h, string organizationId, Guid? balanceId, Guid? originId,
             Guid? farmId, string? type) => Run(h, organizationId, s => s.Movements(balanceId, originId, farmId, type)))
             .Read<StockMovement[]>("listStockMovements");
@@ -23,23 +26,29 @@ internal static partial class AgricultureEndpoints
             .Write<StockMovement[]>("reverseStockMovement").Headers(key: true, tagged: false);
 
         var items = group.MapGroup("/inventory/items");
-        items.MapGet("", (HttpContext h, string organizationId) =>
-            Run(h, organizationId, s => s.Items())).Read<Resource<InventoryItem>[]>("listItems");
-        items.MapGet("/{id:guid}", (HttpContext h, string organizationId, Guid id) =>
-            Run(h, organizationId, s => s.Item(h, id))).Read<Resource<InventoryItem>>("getItem").Headers();
-        items.MapPost("", (HttpContext h, string organizationId, InventoryItem body) =>
-            Run(h, organizationId, s => s.SaveItem(h, body)))
-            .Write<Resource<InventoryItem>>("createItem", 201).Headers(key: true)
-            .WithDescription("SKU único. Tipos insumo, producto_agricola o doble_proposito. Asociar cropId para cosechar.");
+        if (!persistent)
+        {
+            items.MapGet("", (HttpContext h, string organizationId) =>
+                Run(h, organizationId, s => s.Items())).Read<Resource<InventoryItem>[]>("listItems");
+            items.MapGet("/{id:guid}", (HttpContext h, string organizationId, Guid id) =>
+                Run(h, organizationId, s => s.Item(h, id))).Read<Resource<InventoryItem>>("getItem").Headers();
+            items.MapPost("", (HttpContext h, string organizationId, InventoryItem body) =>
+                Run(h, organizationId, s => s.SaveItem(h, body)))
+                .Write<Resource<InventoryItem>>("createItem", 201).Headers(key: true)
+                .WithDescription("SKU único. Tipos insumo, producto_agricola o doble_proposito. Asociar cropId para cosechar.");
+        }
         items.MapPut("/{id:guid}", (HttpContext h, string organizationId, Guid id, InventoryItem body) =>
             Run(h, organizationId, s => s.SaveItem(h, body, id)))
             .Write<Resource<InventoryItem>>("updateItem").Headers(match: true);
 
         var locations = group.MapGroup("/inventory/locations");
-        locations.MapGet("", (HttpContext h, string organizationId, Guid? farmId) =>
-            Run(h, organizationId, s => s.Locations(farmId))).Read<Resource<StockLocation>[]>("listLocations");
-        locations.MapGet("/{id:guid}", (HttpContext h, string organizationId, Guid id) =>
-            Run(h, organizationId, s => s.LocationById(h, id))).Read<Resource<StockLocation>>("getLocation").Headers();
+        if (!persistent)
+        {
+            locations.MapGet("", (HttpContext h, string organizationId, Guid? farmId) =>
+                Run(h, organizationId, s => s.Locations(farmId))).Read<Resource<StockLocation>[]>("listLocations");
+            locations.MapGet("/{id:guid}", (HttpContext h, string organizationId, Guid id) =>
+                Run(h, organizationId, s => s.LocationById(h, id))).Read<Resource<StockLocation>>("getLocation").Headers();
+        }
         locations.MapPost("", (HttpContext h, string organizationId, StockLocation body) =>
             Run(h, organizationId, s => s.SaveLocation(h, body)))
             .Write<Resource<StockLocation>>("createLocation", 201).Headers(key: true)
@@ -83,18 +92,21 @@ internal static partial class AgricultureEndpoints
             Run(h, organizationId, s => s.AssignCost(h, id, body)))
             .Write<Trade<CostEntry>>("assignCost").Headers(key: true, match: true);
 
-        var buyers = group.MapGroup("/buyers");
-        buyers.MapGet("", (HttpContext h, string organizationId, string? search, bool? active) =>
-            Run(h, organizationId, s => s.Buyers(search, active))).Read<Resource<Buyer>[]>("listBuyers");
-        buyers.MapGet("/{id:guid}", (HttpContext h, string organizationId, Guid id) =>
-            Run(h, organizationId, s => s.BuyerById(h, id))).Read<Resource<Buyer>>("getBuyer").Headers();
-        buyers.MapPost("", (HttpContext h, string organizationId, Buyer body) =>
-            Run(h, organizationId, s => s.SaveBuyer(h, body)))
-            .Write<Resource<Buyer>>("createBuyer", 201).Headers(key: true)
-            .WithDescription("Directorio comercial. Usar active=false para desactivar sin perder el historial.");
-        buyers.MapPut("/{id:guid}", (HttpContext h, string organizationId, Guid id, Buyer body) =>
-            Run(h, organizationId, s => s.SaveBuyer(h, body, id)))
-            .Write<Resource<Buyer>>("updateBuyer").Headers(match: true);
+        if (!persistent)
+        {
+            var buyers = group.MapGroup("/buyers");
+            buyers.MapGet("", (HttpContext h, string organizationId, string? search, bool? active) =>
+                Run(h, organizationId, s => s.Buyers(search, active))).Read<Resource<Buyer>[]>("listBuyers");
+            buyers.MapGet("/{id:guid}", (HttpContext h, string organizationId, Guid id) =>
+                Run(h, organizationId, s => s.BuyerById(h, id))).Read<Resource<Buyer>>("getBuyer").Headers();
+            buyers.MapPost("", (HttpContext h, string organizationId, Buyer body) =>
+                Run(h, organizationId, s => s.SaveBuyer(h, body)))
+                .Write<Resource<Buyer>>("createBuyer", 201).Headers(key: true)
+                .WithDescription("Directorio comercial. Usar active=false para desactivar sin perder el historial.");
+            buyers.MapPut("/{id:guid}", (HttpContext h, string organizationId, Guid id, Buyer body) =>
+                Run(h, organizationId, s => s.SaveBuyer(h, body, id)))
+                .Write<Resource<Buyer>>("updateBuyer").Headers(match: true);
+        }
 
         var sales = group.MapGroup("/sales");
         sales.MapGet("", (HttpContext h, string organizationId, Guid? buyerId, Guid? itemId, DateOnly? from, DateOnly? to, string? state) =>
@@ -126,7 +138,7 @@ internal static partial class AgricultureEndpoints
     }
 
     private static RouteHandlerBuilder Headers(this RouteHandlerBuilder builder, bool key = false,
-        bool match = false, bool tagged = true)
+        bool match = false, bool tagged = true, bool optional = false)
     {
         if (match) builder.ProducesProblem(412).ProducesProblem(428);
         return builder.AddOpenApiOperationTransformer((operation, _, _) =>
@@ -136,7 +148,7 @@ internal static partial class AgricultureEndpoints
                 operation.Parameters ??= [];
                 operation.Parameters.Add(new OpenApiParameter
                 {
-                    Name = name, In = ParameterLocation.Header, Required = true,
+                    Name = name, In = ParameterLocation.Header, Required = !optional,
                     Description = description, Schema = new OpenApiSchema { Type = JsonSchemaType.String }
                 });
             }

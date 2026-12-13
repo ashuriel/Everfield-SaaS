@@ -3,8 +3,9 @@ namespace Everfield.Api.Modules.Agriculture;
 internal sealed partial class AgriculturalOperations
 {
     // One batch per command. Repeated lines see each other's pending debits.
-    private sealed class StockBatch(TransactionData store, string actor, DateTimeOffset at)
+    private sealed class StockBatch(AgriculturalData data, string actor, DateTimeOffset at, string? name)
     {
+        private readonly TransactionData store = data.Transactions;
         private readonly Dictionary<Guid, StockBalance> pending = [];
         internal List<StockMovement> Movements { get; } = [];
         internal decimal Remaining(StockBalance balance) => pending.GetValueOrDefault(balance.Id, balance).Available;
@@ -26,7 +27,7 @@ internal sealed partial class AgriculturalOperations
             var current = pending.GetValueOrDefault(balance.Id, balance);
             var after = current.Available + delta;
             if (after < 0)
-                return TypedResults.Problem(statusCode: 409, detail: "Existencias insuficientes para la operación.",
+                return TypedResults.Problem(statusCode: 409, type: ProblemTypes.Stock, detail: "Existencias insuficientes para la operación.",
                     extensions: new Dictionary<string, object?>
                     {
                         ["itemId"] = balance.Id, ["balanceId"] = balance.Id,
@@ -37,7 +38,11 @@ internal sealed partial class AgriculturalOperations
                 return Invalid("quantity", "La cantidad o el saldo queda fuera del rango permitido.");
             pending[current.Id] = current with { Available = after };
             Movements.Add(new(Guid.CreateVersion7(), current.Id, type, delta, current.UnitId,
-                current.Available, after, actor, at, reason, origin, reversal));
+                current.Available, after, actor, at, reason, origin, reversal, name,
+                store.Balances.Values.Where(b => b.ItemId == balance.ItemId && !pending.ContainsKey(b.Id)).Sum(b => b.Available)
+                + pending.Values.Where(b => b.ItemId == balance.ItemId).Sum(b => b.Available),
+                store.Items[balance.ItemId].Data.Name, store.Locations[balance.LocationId].Data.Name,
+                data.Farms[balance.FarmId].Data.Name, data.Measurements.FirstOrDefault(m => m.Id == balance.UnitId)?.Name));
             return null;
         }
 
@@ -61,7 +66,7 @@ internal sealed partial class AgriculturalOperations
         }
     }
 
-    private StockBatch NewBatch() => new(Store, access.ActorId, clock.GetUtcNow());
+    private StockBatch NewBatch() => new(data, access.ActorId, clock.GetUtcNow(), data.Name(access.ActorId));
 
     private void SeedStock(Guid farmId)
     {
@@ -100,14 +105,35 @@ internal sealed partial class AgriculturalOperations
         if (farmId is Guid farm && !VisibleFarm(farm)) return Missing();
         return TypedResults.Ok(Store.Balances.Values.Where(VisibleBalance)
             .Where(b => (farmId == null || b.FarmId == farmId) && (itemId == null || b.ItemId == itemId)
-                && (locationId == null || b.LocationId == locationId) && (lotId == null || b.LotId == lotId)).ToArray());
+                && (locationId == null || b.LocationId == locationId) && (lotId == null || b.LotId == lotId))
+            .Select(b => b with { ItemName = Store.Items[b.ItemId].Data.Name, LocationName = Store.Locations[b.LocationId].Data.Name,
+                FarmName = data.Farms[b.FarmId].Data.Name, UnitName = Measure(b.UnitId)?.Name }).ToArray());
     }
 
-    internal IResult Movements(Guid? balanceId, Guid? originId, Guid? farmId, string? type) =>
-        !access.Admin ? Forbidden() : TypedResults.Ok(Store.Movements.Values
-            .Where(m => (balanceId == null || m.BalanceId == balanceId) && (originId == null || m.OriginId == originId)
-                && (farmId == null || Store.Balances[m.BalanceId].FarmId == farmId)
-                && (type == null || m.Type == type)).ToArray());
+    internal IResult Movements(Guid? balanceId, Guid? originId, Guid? farmId, string? type)
+    {
+        if (farmId is Guid farm && !VisibleFarm(farm)) return Missing();
+        // Work backwards from visible stock. Apply filters after computing the scoped item total.
+        var totals = Store.Balances.Values.Where(VisibleBalance).GroupBy(b => b.ItemId)
+            .ToDictionary(g => g.Key, g => g.Sum(b => b.Available));
+        var rows = new List<StockMovement>();
+        foreach (var m in Store.Movements.Values.Reverse())
+        {
+            var b = Store.Balances[m.BalanceId];
+            if (!VisibleBalance(b)) continue;
+            var after = totals[b.ItemId];
+            totals[b.ItemId] -= m.Delta;
+            if (!access.Admin && (m.Type == "despacho_venta" || m.ReversalOf is Guid original &&
+                Store.Movements.GetValueOrDefault(original)?.Type == "despacho_venta")) continue;
+            if (balanceId.HasValue && m.BalanceId != balanceId || originId.HasValue && m.OriginId != originId ||
+                farmId.HasValue && b.FarmId != farmId || type != null && m.Type != type) continue;
+            rows.Add(m with { ItemBalanceAfter = after, ItemName = Store.Items[b.ItemId].Data.Name,
+                LocationName = Store.Locations[b.LocationId].Data.Name, FarmName = data.Farms[b.FarmId].Data.Name,
+                UnitName = Measure(b.UnitId)?.Name });
+        }
+        rows.Reverse();
+        return TypedResults.Ok(rows.ToArray());
+    }
 
     internal IResult PostStock(HttpContext http, StockCommand body) => !access.Admin ? Forbidden() :
         Command(http, "stock.post", body, () =>

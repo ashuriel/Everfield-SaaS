@@ -88,6 +88,8 @@ public sealed partial class AgricultureTests : IAsyncLifetime
         var host = (await client.GetFromJsonAsync<JsonObject>("/openapi/v1.json"))!;
         var published = JsonNode.Parse(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "agriculture.v1.json")))!;
+        Assert.DoesNotContain(published["components"]!["schemas"]!["HarvestLot"]!["required"]!.AsArray(),
+            property => property!.GetValue<string>() == "code");
         var paths = published["paths"]!.AsObject();
         var agricultural = host["paths"]!.AsObject().Where(p => p.Value!.AsObject().Any(op =>
             op.Value!["tags"]?[0]?.GetValue<string>() == "Agriculture")).ToArray();
@@ -130,9 +132,15 @@ public sealed partial class AgricultureTests : IAsyncLifetime
             .Where(operation => operation.Value!["tags"]?[0]?.GetValue<string>() == "Agriculture")
             .Select(operation => operation.Value!["operationId"]!.GetValue<string>())
             .Order(StringComparer.Ordinal);
-        Assert.Equal(new[] { "confirmActivity", "createActivity", "createBuyer", "createCrop", "createCycle", "createFarm", "createItem", "createProductionUnit", "getActivity", "getBuyer", "getCrop", "getCycle", "getFarm",
-            "getFarmScopes", "getItem", "getLocation", "getProductionUnit", "getSetup", "listActivities", "listBuyers", "listCrops", "listCycleEvents", "listCycles", "listFarms", "listItems", "listLocations", "listMeasurementUnits",
-            "listProductionUnits", "listStockBalances", "replaceFarmScopes", "transitionCycle", "updateBuyer" }, actual);
+        var published = JsonNode.Parse(await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "agriculture.v1.json")))!["paths"]!.AsObject();
+        string[] demoOnly = ["listActivityEvidence", "attachActivityEvidence", "downloadActivityEvidence",
+            "listIncidents", "createIncident", "getIncident", "listIncidentEvidence", "attachIncidentEvidence",
+            "downloadIncidentEvidence", "updateFarm", "updateProductionUnit", "updateCrop", "listVarieties",
+            "createVariety", "getVariety", "updateVariety", "updateCycle"];
+        var expected = published.SelectMany(path => path.Value!.AsObject())
+            .Select(op => op.Value!["operationId"]!.GetValue<string>()).Except(demoOnly).Order(StringComparer.Ordinal);
+        Assert.Equal(expected, actual);
     }
 
     [Fact]

@@ -20,7 +20,7 @@ solo en Development y refleja las rutas habilitadas al arrancar.
 | --- | --- | --- |
 | Sin identidad configurada | `GET /api/v1/status` | Documento del host |
 | [Demo HTTPS en memoria](#integración-local-de-identidad-y-organizaciones) | Estado, sesión, organizaciones de prueba, membresías y agricultura | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y [agricultura](docs/openapi/agriculture.v1.json) |
-| [PostgreSQL](#probar-identidad-persistente) | Estado, sesión, organizaciones, membresías, configuración, unidades de medida, consulta y alta de fincas, unidades productivas y cultivos, y gestión de alcances | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y las operaciones habilitadas del [contrato agrícola](docs/openapi/agriculture.v1.json) |
+| [PostgreSQL](#probar-identidad-persistente) | Estado, sesión, organizaciones, membresías, estructura agrícola, alcances, ciclos, labores, cosechas, inventario, costos, ventas, panel y exportaciones | [Identidad y organizaciones](docs/openapi/identity-organizations.v1.yaml) y las operaciones habilitadas del [contrato agrícola](docs/openapi/agriculture.v1.json) |
 
 Al importar el YAML de identidad, usa como servidor la URL del host con
 `/api/v1`. Para el JSON agrícola usa la raíz del host, pues las rutas ya
@@ -91,13 +91,31 @@ comando. El modo persistente habilita las rutas de identidad y usa
 habilitado requieren un flujo de segundo factor y no pueden iniciar sesión
 mediante este flujo de contraseña.
 
-Para usar los flujos agrícolas persistentes, aplicar las migraciones hasta
-`20261212180000_ProvisionFarmStockLocations`. OpenAPI generado en
-Development muestra las consultas de configuración y unidades de medida,
-las altas y consultas de fincas, unidades productivas y cultivos, y las
-operaciones de alcance por finca. Para una organización nueva, el catálogo de
-medidas se aprovisiona al crearla. La asignación
-del rol `farm_manager` desde la API de identidad aún está limitada a la demo.
+Para los flujos agrícolas persistentes se requiere la migración
+`20261213090000_TransactionalHistory`. El host no la aplica al arrancar.
+Generar el SQL para revisión desde la última migración de integración con
+`dotnet ef migrations script 20261212180000_ProvisionFarmStockLocations 20261213090000_TransactionalHistory --idempotent --project src/Everfield.Api --output artifacts/EF_TransactionalHistory_Idempotent.sql`.
+No aplicar en bases compartidas sin aprobación del DBA y autorización de despliegue.
+
+El perfil PostgreSQL expone 62 de las 79 operaciones agrícolas. Quedan en la
+demo las variedades, las incidencias y evidencias y los PUT de finca, unidad,
+cultivo y ciclo. En PostgreSQL, incluye las asignaciones de cultivos en el
+POST de ciclo. El alta de una organización crea sus medidas y cada finca
+recibe una ubicación Principal. Ambos perfiles permiten asignar `farm_manager`.
+Asigna las fincas en `memberships/{membershipId}/farm-scopes` para habilitar el acceso.
+El encargado consulta los movimientos operativos de esas fincas. Las altas de
+catálogo, los ajustes manuales, las ventas y los compradores requieren administración.
+
+La [prueba de integración](tests/Everfield.Api.Tests/PostgresTradeTests.cs)
+se ejecuta con la suite de Docker. Para repetir el recorrido manual, si tienes
+`artifacts/Everfield-PostgreSQL.postman_collection.json`, importa la colección
+en Postman y selecciona una API local en `https://localhost:7230` conectada a
+una **base desechable** ya migrada. Comprueba el destino de la conexión antes
+de ejecutar. Cada iteración crea una organización y datos de prueba. Usa
+variables locales `efUsername` y `efPassword` de una cuenta sintética con
+`canCreateOrganizations` y establece `efLocalPostgres=true` en ese entorno.
+Ejecuta todas las carpetas en orden, una iteración y cookies activadas.
+Los archivos de `artifacts/` están excluidos de Git.
 
 Para volver al modo de demostración en memoria, quitar
 `PostgresIdentity__Enabled` de la terminal. Para el despliegue de sesiones
@@ -148,9 +166,8 @@ consultar `GET /api/v1/organizations/org-1/setup`. Para crear la primera finca,
 renovar el token CSRF tras el login y enviar `POST /api/v1/organizations/org-1/farms`
 con `{"name":"Los Pinos","locality":"Jarabacoa","responsibleUserId":"user-1"}`.
 Consultar de nuevo `setup` para ver los pasos pendientes. Los datos agrícolas
-se pierden al detener el host. El perfil PostgreSQL habilita las consultas de
-fincas y la gestión de alcances descritas arriba. Los demás recorridos agrícolas
-de esta sección corresponden al perfil demo.
+de la demo se pierden al detener el host. Para el recorrido persistente, consulta
+[PostgreSQL local](#probar-identidad-persistente).
 
 Se requiere Development y una contraseña local configurada para habilitar
 las rutas. Las sesiones se pierden al reiniciar. Después de detener el host,

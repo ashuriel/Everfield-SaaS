@@ -1,3 +1,5 @@
+using Everfield.Api.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
@@ -112,8 +114,15 @@ public static class IdentitySessions
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
-        group.MapGet("/session", (HttpContext context) =>
-            TypedResults.Ok(new IdentitySession(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)))
+        group.MapGet("/session", async (HttpContext context) =>
+        {
+            var id = context.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+            if (context.RequestServices.GetService<EverfieldDbContext>() is { } database && Guid.TryParse(id, out var userId))
+                return TypedResults.Ok(await database.Usuarios.AsNoTracking().Where(u => u.Id == userId)
+                    .Select(u => new IdentitySession(id, u.NombreVisible, u.PuedeCrearOrganizaciones))
+                    .SingleAsync(context.RequestAborted));
+            return TypedResults.Ok(new IdentitySession(id, DevelopmentIntegration.Profiles.GetValueOrDefault(id).DisplayName ?? id, false));
+        })
             .WithName("getSession").RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapPost("/logout", LogoutAsync).WithName("logout").RequireAuthorization()
@@ -128,7 +137,7 @@ public static class IdentitySessions
         if (!await antiforgery.IsRequestValidAsync(context))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
-                detail: "A valid CSRF token is required.");
+                type: ProblemTypes.Csrf, detail: "A valid CSRF token is required.");
         }
 
         if (context.User.Identity?.IsAuthenticated == true)
@@ -165,7 +174,7 @@ public static class IdentitySessions
         if (!await antiforgery.IsRequestValidAsync(context))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
-                detail: "A valid CSRF token is required.");
+                type: ProblemTypes.Csrf, detail: "A valid CSRF token is required.");
         }
 
         await context.SignOutAsync(Scheme);
@@ -177,5 +186,5 @@ public static class IdentitySessions
         [property: Required, StringLength(256)] string Password);
 
     private sealed record CsrfToken(string Token);
-    private sealed record IdentitySession(string UserId);
+    private sealed record IdentitySession(string UserId, string DisplayName, bool CanCreateOrganizations);
 }

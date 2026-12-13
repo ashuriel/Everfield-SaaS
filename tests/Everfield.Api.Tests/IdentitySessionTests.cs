@@ -20,7 +20,7 @@ using static Everfield.Api.Tests.SessionClient;
 
 namespace Everfield.Api.Tests;
 
-public sealed class IdentitySessionTests
+public sealed partial class IdentitySessionTests
 {
     private const string PostgresTestPassword = "Everfield-Local-284!";
 
@@ -73,7 +73,7 @@ public sealed class IdentitySessionTests
 
         connection.Username = "app_ejecucion";
         connection.Password = passwords.Application;
-        var clock = new TestClock { Now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) };
+        var clock = new TestClock { Now = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(1).AddHours(3).AddMinutes(59)) };
         // Reuse the key provider across hosts, as a deployment does with a shared key ring.
         var protection = new EphemeralDataProtectionProvider();
         string cookie;
@@ -138,7 +138,7 @@ public sealed class IdentitySessionTests
         using var live = await SendAsync(browser, HttpMethod.Get, "/session", cookie);
         Assert.Equal(HttpStatusCode.OK, live.StatusCode);
         Assert.Equal(userId.ToString(), (await live.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetString());
-        var setupOrganization = await VerifyPersistentOrganizationsAsync(browser, owner, cookie, userId, colleagueId);
+        var setupOrganization = await VerifyPersistentOrganizationsAsync(browser, owner, cookie, userId, colleagueId, clock);
         await using (var afterSetup = await StartPostgresIdentityAsync(connection.ConnectionString, clock, protection))
         {
             using var reloaded = afterSetup.GetTestClient();
@@ -153,8 +153,13 @@ public sealed class IdentitySessionTests
                 .EnumerateArray()).GetProperty("state").GetString());
             using var persistedActivities = await GetOrganizationsAsync(reloaded, $"/{setupOrganization}/activities?state=confirmado", cookie);
             Assert.Equal(HttpStatusCode.OK, persistedActivities.StatusCode);
-            var savedActivity = Assert.Single((await persistedActivities.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
-            Assert.Equal(new[] { "completado", "confirmado" },
+            var work = (await persistedActivities.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToArray();
+            Assert.Equal(2, work.Length);
+            var savedActivity = Assert.Single(work, a => a.GetProperty("consumptions").GetArrayLength() == 2);
+            using var persistedSales = await GetOrganizationsAsync(reloaded, $"/{setupOrganization}/sales", cookie);
+            Assert.Equal("cancelado", Assert.Single((await persistedSales.Content.ReadFromJsonAsync<JsonElement>())
+                .EnumerateArray()).GetProperty("state").GetString());
+            Assert.Equal(new[] { "completado", "completado", "confirmado" },
                 savedActivity.GetProperty("history").EnumerateArray().Select(row => row.GetProperty("state").GetString()));
         }
         clock.Now = clock.Now.AddHours(8);
@@ -188,7 +193,7 @@ public sealed class IdentitySessionTests
     }
 
     private static async Task<string> VerifyPersistentOrganizationsAsync(HttpClient browser, NpgsqlConnection owner,
-        string alice, Guid aliceId, Guid colleagueId)
+        string alice, Guid aliceId, Guid colleagueId, TestClock clock)
     {
         using var denied = await SendOrganizationAsync(browser, HttpMethod.Post, "", alice, new { name = "No privilege" });
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
@@ -248,6 +253,7 @@ public sealed class IdentitySessionTests
         var farmBody = new { name = "Finca PostgreSQL", locality = "La Vega", responsibleUserId = aliceId };
         using var missingCsrf = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/farms", alice, farmBody, includeCsrf: false);
         Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+        Assert.Contains("invalid-csrf", await missingCsrf.Content.ReadAsStringAsync());
         using var createdFarm = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/farms", alice, farmBody);
         Assert.Equal(HttpStatusCode.Created, createdFarm.StatusCode);
         var createdFarmData = await createdFarm.Content.ReadFromJsonAsync<JsonElement>();
@@ -343,6 +349,7 @@ public sealed class IdentitySessionTests
         Assert.Equal(HttpStatusCode.OK, activityList.StatusCode);
         Assert.Equal(activityId, Assert.Single((await activityList.Content.ReadFromJsonAsync<JsonElement>())
             .EnumerateArray()).GetProperty("id").GetGuid());
+        await VerifyTradesAsync(browser, owner, orgA!, alice, colleague, aliceId, farmId, unitId, cycleId, cropId, kg, clock);
         using var cycleList = await GetOrganizationsAsync(browser, $"/{orgA}/cycles?farmId={farmId}", alice);
         Assert.Equal(HttpStatusCode.OK, cycleList.StatusCode);
         var cycle = Assert.Single((await cycleList.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());

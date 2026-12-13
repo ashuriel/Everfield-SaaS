@@ -43,7 +43,7 @@ internal sealed partial class AgriculturalOperations
             Guid? unit = b.LotId is Guid lot ? units[lot] : null;
             if (!f.Matches(b.FarmId, unit, b.CycleId) || f.ItemId.HasValue && f.ItemId != b.ItemId ||
                 !movements.Contains(b.Id)) continue;
-            decimal opening = 0, incoming = 0, outgoing = 0;
+            decimal opening = movements[b.Id].First().Before, incoming = 0, outgoing = 0;
             foreach (var m in movements[b.Id])
             {
                 if (f.Before(m.At)) opening += m.Delta;

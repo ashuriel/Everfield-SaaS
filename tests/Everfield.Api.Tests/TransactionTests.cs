@@ -62,7 +62,7 @@ public sealed partial class AgricultureTests
         var item = await PostTrade<Resource<InventoryItem>>("/inventory/items",
             new InventoryItem("semilla", "Semilla", "doble_proposito", "grano", kg, crop.Id));
         return new(cycle.Id, unit.Id, "final", WorkDay, "user-3", new(100, kg),
-            [new("A", item.Id, location.Id, 100, 85, 10, 5, "Calidad", "compost")], crop.Id);
+            [new(item.Id, location.Id, 100, 85, 10, 5, "Calidad", "compost", Code: "A")], crop.Id);
     }
 
     private async Task<Trade<Harvest>> Harvested(HarvestData input)
@@ -362,7 +362,9 @@ public sealed partial class AgricultureTests
         await PostTrade<Trade<CostEntry>>("/costs", cost, actor: producer);
         Assert.All(await Get<StockBalance[]>("/inventory/balances", producer), b => Assert.Equal(farm, b.FarmId));
         await Check(NotFound, $"/inventory/balances?farmId={other.Id}", cookie: producer);
-        foreach (var url in new[] { "/buyers", "/sales", "/inventory/movements" })
+        Assert.NotEmpty(await Get<StockMovement[]>("/inventory/movements", producer));
+        await Check(NotFound, $"/inventory/movements?farmId={other.Id}", cookie: producer);
+        foreach (var url in new[] { "/buyers", "/sales" })
             await Check(Forbidden, url, cookie: producer);
         await ErrorTrade(Forbidden, "/inventory/movements",
             new StockCommand("ajuste_entrada", new(2, kg), "Ajuste"), actor: producer);

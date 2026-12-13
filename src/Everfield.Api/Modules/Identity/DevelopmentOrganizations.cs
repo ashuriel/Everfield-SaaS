@@ -102,14 +102,17 @@ internal sealed class DevelopmentOrganizations
                 return InvalidCsrf();
             if (!ValidRole(request.Role))
                 return InvalidField("role", "Role must be admin, farm_manager or member.");
-            if (string.IsNullOrWhiteSpace(request.UserId) || !DevelopmentIntegration.AccountExists(request.UserId))
+            if ((request.UserId == null) == (request.Username == null))
+                return InvalidField("userId", "Indica userId o username, solo uno.");
+            var userId = request.UserId ?? DevelopmentIntegration.FindAccount(request.Username);
+            if (string.IsNullOrWhiteSpace(userId) || !DevelopmentIntegration.AccountExists(userId))
                 return InvalidField("userId", "An existing user is required.");
 
-            var existing = org.Memberships.Values.FirstOrDefault(member => member.UserId == request.UserId);
+            var existing = org.Memberships.Values.FirstOrDefault(member => member.UserId == userId);
             if (existing?.Active == true)
                 return TypedResults.Problem(statusCode: 409, detail: "This user already has an active membership.");
 
-            var member = new Membership(existing?.Id ?? Guid.NewGuid().ToString("N"), request.UserId, request.Role, true);
+            var member = new Membership(existing?.Id ?? Guid.NewGuid().ToString("N"), userId, request.Role, true);
             store.Save(org, member, actor, "add");
             return TypedResults.Created($"/api/v1/organizations/{org.Id}/memberships/{member.Id}", member);
         });
@@ -171,7 +174,7 @@ internal sealed class DevelopmentOrganizations
     private static OrganizationResponse Project(Organization org, Membership membership) =>
         new(org.Id, org.Name, membership.Role);
     private static bool ValidRole(string role) => role is "admin" or "member" or "farm_manager";
-    private static IResult InvalidCsrf() => TypedResults.Problem(statusCode: 400, detail: "A valid CSRF token is required.");
+    private static IResult InvalidCsrf() => TypedResults.Problem(statusCode: 400, type: ProblemTypes.Csrf, detail: "A valid CSRF token is required.");
     private static IResult InvalidField(string name, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [name] = [message] });
 
@@ -182,8 +185,12 @@ internal sealed class DevelopmentOrganizations
     }
 
     private sealed record OrganizationResponse(string Id, string Name, string Role);
-    internal sealed record Membership(string Id, string UserId, string Role, bool Active);
-    private sealed record AddMembershipRequest(string UserId, string Role);
+    internal sealed record Membership(string Id, string UserId, string Role, bool Active)
+    {
+        public string Username => DevelopmentIntegration.Profiles[UserId].Username;
+        public string DisplayName => DevelopmentIntegration.Profiles[UserId].DisplayName;
+    }
+    private sealed record AddMembershipRequest(string Role, string? UserId = null, string? Username = null);
     private sealed record ChangeRoleRequest(string Role);
     internal sealed record MembershipAudit(string OrganizationId, string MembershipId, string Actor, string Action, DateTimeOffset At);
 }

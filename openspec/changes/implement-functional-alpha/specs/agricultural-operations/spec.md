@@ -204,3 +204,10 @@ línea de insumo una sola vez, sin generar saldos negativos (FR-034, FR-035).
 #### Scenario: Protección del historial
 - **WHEN** se intenta reemplazar una labor confirmada o reutilizar una clave de confirmación con otra labor o versión
 - **THEN** la API rechaza la solicitud sin alterar el registro ni los consumos
+
+### Requirement: Consulta agregada y alta de labor
+La API SHALL listar unidades autorizadas por organización con filtros de finca y actividad y aceptar una clave opcional al crear una labor.
+
+#### Scenario: Alta repetida
+- **WHEN** se repite la misma solicitud con Idempotency-Key y permiso vigente
+- **THEN** se devuelve la misma labor sin duplicar insumos ni participantes

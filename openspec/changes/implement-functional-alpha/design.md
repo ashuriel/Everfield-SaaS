@@ -272,7 +272,19 @@ Las fechas son inclusivas en America/Santo_Domingo, desde el inicio hasta hoy po
 
 Separar moneda y medida. Calcular sobre decimales y redondear a cuatro posiciones alejándose de cero en empates. Distribuir el descuento de cabecera en proporción al subtotal de línea después del descuento propio antes de filtrar, conservando el residuo. FR-041 usa cargos netos del ciclo entre cantidad comercializable, con causa cuando falta base comparable. Costos e ingresos se presentan separados. FR-043 queda para Beta.
 
-Las [vistas actuales](../../../docs/db/sql/04_vistas_y_privilegios.sql) sirven de contraste al día. La reconstrucción temporal y conciliación persistente quedan asignadas en [4.1–4.3](tasks.md#4-indicadores-reportes-y-exportaciones). La demo usa eventos en memoria. No habilitar los endpoints contra PostgreSQL hasta disponer de la integración.
+Las [vistas actuales](../../../docs/db/sql/04_vistas_y_privilegios.sql) sirven de contraste al día. La reconstrucción temporal y conciliación persistente quedan asignadas en [4.1–4.3](tasks.md#4-indicadores-reportes-y-exportaciones). La demo usa eventos en memoria. PostgreSQL reconstruye los cortes con los eventos y movimientos de la organización en una transacción de lectura repetible. La validación DBA de las vistas sigue abierta.
+
+### Acuerdos de API del 13 de diciembre
+
+Aníbal confirmó el alcance delegado de KAN-26 y KAN-29. Mantener los contratos existentes y agregar GET /api/v1/organizations/{organizationId}/production-units con farmId y active opcionales. Las respuestas incluyen finca, versión e identificador. Sesión devuelve nombre visible y permiso de crear organizaciones. Administración puede añadir un miembro con userId o username. Los nombres de responsables y actores se resuelven en su organización.
+
+El encargado consulta movimientos operativos de sus fincas. Se excluyen ventas, contrapartidas comerciales y referencias fuera del alcance. Administración conserva las altas de catálogo, compradores y operaciones comerciales. Cada movimiento distingue saldo de lote y total del artículo en el ámbito visible. Generar códigos de lote omitidos y una referencia de venta interna V- seguida de ocho caracteres únicos por organización. Guardar el resultado de cada reintento junto a los cambios. El POST de labor acepta Idempotency-Key opcional y conserva la clave de confirmación en el cuerpo. Identificar faltantes, versión obsoleta y CSRF mediante type en Problem Details.
+
+Aplicar migraciones adicionales solo en pruebas aisladas. Usar lecturas consistentes por organización, eventos para cortes históricos y transacciones con bloqueos de origen y saldos ordenados. Ante cualquier error revertir también el recibo. Xintao revisa el SQL antes de la integración compartida.
+
+La migración [TransactionalHistory](../../../src/Everfield.Api/Infrastructure/Persistence/Migrations/20261213090000_TransactionalHistory.cs) agrega el orden de movimientos y líneas, la identificación del consumo, la categoría de lote y eventos de cosecha, venta y costo. Solo permite reemplazar lotes de borradores sin movimiento. Para documentos anteriores recupera las fechas registradas de confirmación y compensación. No reconstruye ediciones ni asignaciones previas sin marca temporal. La versión local proyecta datos autorizados por solicitud y serializa escrituras de la organización. Medir el costo de estas lecturas con volúmenes de integración en 3.4 y 4.3.
+
+En KAN-29, `CycleResponse.unitNames` contiene finca, unidad y cultivos. Saldos y movimientos incluyen nombres de artículo, ubicación, finca y medida. `after` corresponde al saldo de origen y `itemBalanceAfter` al artículo dentro del alcance vigente. `responsibleName` y `actorName` son campos de respuesta. La sesión entrega `displayName` y `canCreateOrganizations`. Para una membresía, enviar solo uno de `userId` o `username`. El cuerpo de los recibos caducados se depura en lotes de hasta 50 en escrituras agrícolas posteriores de la organización. Una clave caducada sigue reservada.
 
 ## Risks / Trade-offs
 
