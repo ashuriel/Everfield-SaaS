@@ -18,9 +18,9 @@ import { DECIMAL_HINT, parseScaled, toContractDecimal } from '../../lib/decimalI
 import { removeDraft } from '../../lib/drafts.ts'
 import { businessInstant, formatQuantity, todayIsoDate } from '../../lib/format.ts'
 import { initialValues, useDraftAutosave } from '../../lib/useDraft.ts'
-import { openCycles, useCatalog, useCycle, useCycles } from '../farm/api.ts'
+import { openCycles, useCatalog, useCycles } from '../farm/api.ts'
 import { availableFrom } from '../inventory/api.ts'
-import { useActivitySupplies, useCreateActivity, type PendingActivity } from './api.ts'
+import { useActivityCycleUnits, useActivitySupplies, useCreateActivity, type PendingActivity } from './api.ts'
 import styles from './ActivityPage.module.css'
 
 interface ActivityFormValues {
@@ -67,7 +67,7 @@ export function ActivityPage() {
 
   const open = useMemo(() => (cycles.data ? openCycles(cycles.data) : []), [cycles.data])
   const cycleId = watch('cycleId')
-  const cycle = useCycle(organization.id, cycleId || undefined)
+  const cycle = useActivityCycleUnits(organization.id, cycleId || undefined)
   const farmId = catalog.data?.units.find((row) => row.id === watch('cycleUnitId'))?.farmId
   const supplyQuery = useActivitySupplies(organization.id, farmId)
   const supplies = useMemo(() => supplyQuery.data ?? [], [supplyQuery.data])
@@ -77,9 +77,9 @@ export function ActivityPage() {
     if (first && !open.some((item) => item.id === getValues('cycleId'))) setValue('cycleId', first.id)
   }, [open, getValues, setValue])
   useEffect(() => {
-    const units = cycle.data?.units ?? []
+    const units = cycle.data ?? []
     const firstUnit = units[0]
-    if (firstUnit && !units.some((unit) => unit.cycleUnitId === getValues('cycleUnitId'))) setValue('cycleUnitId', firstUnit.cycleUnitId)
+    if (firstUnit && !units.includes(getValues('cycleUnitId'))) setValue('cycleUnitId', firstUnit)
   }, [cycle.data, getValues, setValue])
   useEffect(() => {
     if (done) doneRef.current?.focus()
@@ -88,6 +88,7 @@ export function ActivityPage() {
   if (cycles.isPending || catalog.isPending) return <PageState kind="loading" loadingLabel="Preparando el formulario…" />
   if (cycles.isError) return <ErrorState error={cycles.error} onRetry={() => cycles.refetch()} />
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
+  if (cycle.isError) return <ErrorState error={cycle.error} onRetry={() => cycle.refetch()} />
 
   const header = <PageHeader eyebrow="Registrar" title="Nueva labor" back={{ to: orgPath(organization.id), label: 'Inicio' }} />
   const another = () => {
@@ -136,6 +137,11 @@ export function ActivityPage() {
 
   const submit = handleSubmit(async (values) => {
     if (sending.current) return
+    const unavailableInput = values.inputs.findIndex((input) => !supplies.some((supply) => supply.id === input.itemId))
+    if (unavailableInput >= 0) {
+      setError(`inputs.${unavailableInput}.itemId`, { message: 'Selecciona un insumo disponible o elimina la línea.' })
+      return
+    }
     sending.current = true
     setFailure(null)
     try {
@@ -200,7 +206,7 @@ export function ActivityPage() {
         <SelectField
           label="Unidad del ciclo"
           placeholder={cycle.isPending ? 'Cargando unidades…' : 'Elige la unidad'}
-          options={(cycle.data?.units ?? []).map((item) => ({ value: item.cycleUnitId, label: item.productionUnitName }))}
+          options={(cycle.data ?? []).map((id) => ({ value: id, label: catalog.data.units.find((unit) => unit.id === id)?.data.name ?? 'Unidad sin nombre' }))}
           {...register('cycleUnitId', { required: 'Elige la unidad del ciclo.' })}
           error={errors.cycleUnitId?.message}
         />

@@ -69,6 +69,18 @@ internal static partial class AgricultureEndpoints
             service.CreateCycleAsync(http, organizationId, body)).Write<CycleResponse>("createCycle", 201);
         cycles.MapPost("/{cycleId:guid}/transitions", (HttpContext http, string organizationId, Guid cycleId, Transition body, PostgresAgriculturalFarms service) =>
             service.ChangeCycleStateAsync(http, organizationId, cycleId, body)).Write<CycleResponse>("transitionCycle");
+        var activities = group.MapGroup("/activities");
+        activities.MapGet("", (HttpContext http, string organizationId, Guid? cycleId, Guid? unitId,
+            DateOnly? date, string? type, string? state, PostgresAgriculturalFarms service) =>
+            service.ReadActivitiesAsync(http, organizationId, null, cycleId, unitId, date, type, state))
+            .Read<FieldActivity[]>("listActivities");
+        activities.MapGet("/{recordId:guid}", (HttpContext http, string organizationId, Guid recordId, PostgresAgriculturalFarms service) =>
+            service.ReadActivitiesAsync(http, organizationId, recordId)).Read<FieldActivity>("getActivity");
+        activities.MapPost("", (HttpContext http, string organizationId, ActivityData body, PostgresAgriculturalFarms service) =>
+            service.CreateActivityAsync(http, organizationId, body)).Write<FieldActivity>("createActivity", 201);
+        activities.MapPost("/{recordId:guid}/confirm", (HttpContext http, string organizationId, Guid recordId,
+            ConfirmActivity body, PostgresAgriculturalFarms service) =>
+            service.ConfirmActivityAsync(http, organizationId, recordId, body)).Write<FieldActivity>("confirmActivity");
         var scopes = group.MapGroup("/memberships/{membershipId}/farm-scopes");
         scopes.MapGet("", (HttpContext http, string organizationId, string membershipId, PostgresFarmScopes service) =>
             service.ExecuteAsync(http, organizationId, membershipId, null)).Read<FarmScopes>("getFarmScopes");

@@ -18,6 +18,19 @@ import { loadCatalog, unitCodeOf, type Catalog, type S } from '../farm/api.ts'
 
 const ORG = '/api/v1/organizations/{organizationId}' as const
 
+export function useActivityCycleUnits(organizationId: string, cycleId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.scoped(organizationId, 'activity-cycle-units', cycleId),
+    enabled: Boolean(cycleId),
+    queryFn: async () => {
+      const cycle = unwrap(await agricultureClient().GET(`${ORG}/cycles/{cycleId}`, {
+        params: { path: { organizationId, cycleId: cycleId! } },
+      }))
+      return cycle.data.units.map((unit) => unit.unitId)
+    },
+  })
+}
+
 export interface SupplyView {
   /** Saldo del insumo; se envía como `itemId` en la labor. */
   id: string
@@ -59,14 +72,12 @@ export function useActivities(organizationId: string, cycleId?: string) {
     queryFn: async () => {
       const api = agricultureClient()
       const path = { organizationId }
-      const [catalog, activities, items, balances] = await Promise.all([
+      const [catalog, activities] = await Promise.all([
         loadCatalog(queryClient, organizationId),
         api.GET(`${ORG}/activities`, { params: { path, query: cycleId ? { cycleId } : {} } }).then(unwrap),
-        api.GET(`${ORG}/inventory/items`, { params: { path } }).then(unwrap),
-        api.GET(`${ORG}/inventory/balances`, { params: { path } }).then(unwrap),
       ])
-      const itemNames = new Map(items.map((item) => [item.id, item.data?.name ?? 'Insumo']))
-      const supplyNames = new Map(balances.map((balance) => [balance.id, itemNames.get(balance.itemId) ?? 'Insumo']))
+      const supplyNames = activities.some((activity) => activity.data.inputs?.length)
+        ? await loadSupplyNames(organizationId) : new Map<string, string>()
       return activities.filter((activity) => activity.data.state !== 'cancelado').map((activity) => toActivityView(catalog, activity, supplyNames))
     },
   })
@@ -158,14 +169,21 @@ export function useCreateActivity(organizationId: string) {
         throw error
       }
       pending.current = null
-      const [catalog, supplies] = await Promise.all([
-        loadCatalog(queryClient, organizationId),
-        api.GET(`${ORG}/inventory/balances`, { params: { path: { organizationId } } }).then(unwrap),
-      ])
-      const items = unwrap(await api.GET(`${ORG}/inventory/items`, { params: { path: { organizationId } } }))
-      const itemNames = new Map(items.map((item) => [item.id, item.data?.name ?? 'Insumo']))
-      return toActivityView(catalog, confirmed, new Map(supplies.map((balance) => [balance.id, itemNames.get(balance.itemId) ?? 'Insumo'])))
+      const catalog = await loadCatalog(queryClient, organizationId)
+      const supplyNames = confirmed.data.inputs?.length ? await loadSupplyNames(organizationId) : new Map<string, string>()
+      return toActivityView(catalog, confirmed, supplyNames)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.org(organizationId) }),
   })
+}
+
+async function loadSupplyNames(organizationId: string) {
+  const api = agricultureClient()
+  const params = { path: { organizationId } }
+  const [items, balances] = await Promise.all([
+    api.GET(`${ORG}/inventory/items`, { params }).then(unwrap),
+    api.GET(`${ORG}/inventory/balances`, { params }).then(unwrap),
+  ])
+  const names = new Map(items.map((item) => [item.id, item.data?.name ?? 'Insumo']))
+  return new Map(balances.map((balance) => [balance.id, names.get(balance.itemId) ?? 'Insumo']))
 }

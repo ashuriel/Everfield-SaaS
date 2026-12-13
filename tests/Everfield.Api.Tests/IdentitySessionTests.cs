@@ -151,6 +151,11 @@ public sealed class IdentitySessionTests
             Assert.Equal(HttpStatusCode.OK, persistedCycles.StatusCode);
             Assert.Equal("activo", Assert.Single((await persistedCycles.Content.ReadFromJsonAsync<JsonElement>())
                 .EnumerateArray()).GetProperty("state").GetString());
+            using var persistedActivities = await GetOrganizationsAsync(reloaded, $"/{setupOrganization}/activities?state=confirmado", cookie);
+            Assert.Equal(HttpStatusCode.OK, persistedActivities.StatusCode);
+            var savedActivity = Assert.Single((await persistedActivities.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
+            Assert.Equal(new[] { "completado", "confirmado" },
+                savedActivity.GetProperty("history").EnumerateArray().Select(row => row.GetProperty("state").GetString()));
         }
         clock.Now = clock.Now.AddHours(8);
         using var expired = await SendAsync(browser, HttpMethod.Get, "/session", cookie);
@@ -311,6 +316,31 @@ public sealed class IdentitySessionTests
             new { version = 2, target = "activo" });
         Assert.Equal(HttpStatusCode.OK, activeCycle.StatusCode);
         Assert.Equal("activo", (await activeCycle.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("state").GetString());
+        var activityBody = new
+        {
+            cycleId, unitId, type = "riego", state = "completado", responsibleUserId = aliceId,
+            actualStart = "2026-12-03T13:00:00-04:00", notes = "Riego QA"
+        };
+        using var foreignActivity = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgB}/activities", colleague, activityBody);
+        Assert.Equal(HttpStatusCode.NotFound, foreignActivity.StatusCode);
+        using var createdActivity = await SendOrganizationAsync(browser, HttpMethod.Post, $"/{orgA}/activities", alice, activityBody);
+        Assert.Equal(HttpStatusCode.Created, createdActivity.StatusCode);
+        var activity = await createdActivity.Content.ReadFromJsonAsync<JsonElement>();
+        var activityId = activity.GetProperty("id").GetGuid();
+        var confirmPath = $"/{orgA}/activities/{activityId}/confirm";
+        var confirmation = new { version = 1, idempotencyKey = Guid.NewGuid() };
+        using var confirmedActivity = await SendOrganizationAsync(browser, HttpMethod.Post, confirmPath, alice, confirmation);
+        Assert.Equal(HttpStatusCode.OK, confirmedActivity.StatusCode);
+        var confirmed = await confirmedActivity.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("confirmado", confirmed.GetProperty("data").GetProperty("state").GetString());
+        Assert.Equal(2, confirmed.GetProperty("version").GetInt32());
+        using var replayedActivity = await SendOrganizationAsync(browser, HttpMethod.Post, confirmPath, alice, confirmation);
+        Assert.Equal(HttpStatusCode.OK, replayedActivity.StatusCode);
+        Assert.Equal(2, (await replayedActivity.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("version").GetInt32());
+        using var activityList = await GetOrganizationsAsync(browser, $"/{orgA}/activities?cycleId={cycleId}&date=2026-12-03", alice);
+        Assert.Equal(HttpStatusCode.OK, activityList.StatusCode);
+        Assert.Equal(activityId, Assert.Single((await activityList.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()).GetProperty("id").GetGuid());
         using var cycleList = await GetOrganizationsAsync(browser, $"/{orgA}/cycles?farmId={farmId}", alice);
         Assert.Equal(HttpStatusCode.OK, cycleList.StatusCode);
         var cycle = Assert.Single((await cycleList.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());

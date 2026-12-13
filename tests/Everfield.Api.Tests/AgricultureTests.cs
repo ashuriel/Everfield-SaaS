@@ -130,8 +130,8 @@ public sealed partial class AgricultureTests : IAsyncLifetime
             .Where(operation => operation.Value!["tags"]?[0]?.GetValue<string>() == "Agriculture")
             .Select(operation => operation.Value!["operationId"]!.GetValue<string>())
             .Order(StringComparer.Ordinal);
-        Assert.Equal(new[] { "createCrop", "createCycle", "createFarm", "createProductionUnit", "getCrop", "getCycle", "getFarm",
-            "getFarmScopes", "getProductionUnit", "getSetup", "listCrops", "listCycleEvents", "listCycles", "listFarms", "listMeasurementUnits",
+        Assert.Equal(new[] { "confirmActivity", "createActivity", "createCrop", "createCycle", "createFarm", "createProductionUnit", "getActivity", "getCrop", "getCycle", "getFarm",
+            "getFarmScopes", "getProductionUnit", "getSetup", "listActivities", "listCrops", "listCycleEvents", "listCycles", "listFarms", "listMeasurementUnits",
             "listProductionUnits", "replaceFarmScopes", "transitionCycle" }, actual);
     }
 
