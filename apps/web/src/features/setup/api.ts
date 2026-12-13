@@ -8,6 +8,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { agricultureClient, idempotentHeaders, newIdempotencyKey, unwrap } from '../../api/client.ts'
+import { isApiError } from '../../api/errors.ts'
 import { queryKeys } from '../../api/queryClient.ts'
 import { SETUP_STEPS, type BuyerType, type ProductionUnitClass, type SetupStep } from '../../domain/contract.ts'
 import { fetchCycles, loadCatalog, unitIdOf, type Catalog, type S } from '../farm/api.ts'
@@ -23,6 +24,7 @@ export interface SetupView {
   canRegisterActivities: boolean
   /** Pasos pendientes, en orden. */
   missing: DemoStep[]
+  unavailable: DemoStep[]
   catalog: Catalog
   /** Cultivos sin producto de inventario asociado. */
   cropsWithoutProduct: { id: string; name: string; code: string; productionUnitId: string }[]
@@ -52,27 +54,31 @@ export function useSetup(organizationId: string) {
       const [setup, catalog, cycles, items] = await Promise.all([
         api.GET(`${ORG}/setup`, { params: { path } }).then(unwrap),
         loadCatalog(queryClient, organizationId),
-        fetchCycles(organizationId),
-        api.GET(`${ORG}/inventory/items`, { params: { path } }).then(unwrap),
+        optionalSetupData(fetchCycles(organizationId)),
+        optionalSetupData(api.GET(`${ORG}/inventory/items`, { params: { path } }).then(unwrap)),
       ])
       // Compradores: solo administración. Un encargado de finca no ve ni crea compradores.
-      const buyers = await api
+      const buyers = await optionalSetupData(api
         .GET(`${ORG}/buyers`, { params: { path, query: { active: true } } })
-        .then(unwrap)
-        .catch(() => null)
-      const products = new Set(items.filter((item) => item.data && item.data.type !== 'insumo').map((item) => item.data!.cropId))
+        .then(unwrap), true)
+      const products = new Set((items ?? []).filter((item) => item.data && item.data.type !== 'insumo').map((item) => item.data!.cropId))
       const cropsWithoutProduct = catalog.crops
         .filter((crop) => crop.data.active !== false && !products.has(crop.id))
         .map((crop) => ({ id: crop.id, name: crop.data.name, code: crop.data.code, productionUnitId: crop.data.productionUnitId }))
-      const active = cycles.find((cycle) => cycle.state === 'activo' || cycle.state === 'en_cosecha')
+      const active = cycles?.find((cycle) => cycle.state === 'activo' || cycle.state === 'en_cosecha')
       const missing: DemoStep[] = SETUP_STEPS.filter((step) => setup.missingSteps.includes(step))
-      if (catalog.crops.length > 0 && cropsWithoutProduct.length > 0) missing.push('product')
-      if (!active) missing.push('cycle')
+      const unavailable: DemoStep[] = []
+      if (items === null) unavailable.push('product')
+      else if (catalog.crops.length > 0 && cropsWithoutProduct.length > 0) missing.push('product')
+      if (cycles === null) unavailable.push('cycle')
+      else if (!active) missing.push('cycle')
+      if (buyers === null) unavailable.push('buyer')
       if (buyers !== null && buyers.length === 0) missing.push('buyer')
       return {
         status: setup.status,
         canRegisterActivities: setup.canRegisterActivities,
         missing,
+        unavailable,
         catalog,
         cropsWithoutProduct,
         activeCycleName: active?.data.name ?? null,
@@ -80,6 +86,15 @@ export function useSetup(organizationId: string) {
       }
     },
   })
+}
+
+async function optionalSetupData<T>(request: Promise<T>, allowForbidden = false): Promise<T | null> {
+  try {
+    return await request
+  } catch (error) {
+    if (isApiError(error) && (error.status === 404 || (allowForbidden && error.status === 403))) return null
+    throw error
+  }
 }
 
 function useSetupMutation<T>(organizationId: string, run: (input: T) => Promise<unknown>) {
@@ -138,7 +153,7 @@ async function createProduct(organizationId: string, crop: { id: string; name: s
 }
 
 /** Crea el cultivo y su producto de inventario (necesario para cosechar). */
-export function useCreateCrop(organizationId: string) {
+export function useCreateCrop(organizationId: string, inventoryAvailable: boolean) {
   return useSetupMutation(organizationId, async (input: { name: string; productionUnitId: string }) => {
     const crop = unwrap(
       await agricultureClient().POST(`${ORG}/crops`, {
@@ -146,7 +161,8 @@ export function useCreateCrop(organizationId: string) {
         body: { code: codeFrom(input.name), name: input.name, productionUnitId: input.productionUnitId },
       }),
     )
-    await createProduct(organizationId, { id: crop.id, name: input.name, code: codeFrom(input.name), productionUnitId: input.productionUnitId })
+    if (inventoryAvailable)
+      await createProduct(organizationId, { id: crop.id, name: input.name, code: codeFrom(input.name), productionUnitId: input.productionUnitId })
     return crop
   })
 }

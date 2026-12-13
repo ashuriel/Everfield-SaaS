@@ -141,6 +141,7 @@ los acuerdos aplicables.
 ## 5. Integración y entrega
 
 - [ ] 5.1 Xintao mantiene OpenAPI y la evidencia de cada flujo, verifica las migraciones en Neon de integración y ejecuta las pruebas HTTP contra Azure.
+  - Se desplegó el backend de `8002ffa` por ZIP en Azure App Service de integración. La comprobación anónima directa y a través de Vercel devolvió 200 para `/api/v1/status` y 401 para sesión, configuración, fincas, medidas y cultivos. Panel y ciclos devolvieron 404 en el perfil PostgreSQL. Falta verificar los recorridos autenticados y la persistencia de las rutas pendientes.
   - [x] Aplicar y verificar las seis migraciones restantes en Neon `integration`, desde `20261212110000_FieldWorkResponsibleMember` hasta `20261212160000_ProvisionOrganizationMeasures`. Xintao comprobó el 12 de diciembre de 2026 el historial de diez migraciones, los conteos preservados de dos organizaciones, un usuario y dos membresías, y nueve unidades de medida por organización. Con `app_ejecucion` se verificó visibilidad de las quince tablas nuevas, inserción de auditoría y ausencia de privilegios para editar auditoría o movimientos o borrar claves de idempotencia. Pendiente la verificación HTTP desde Azure.
   - [x] Versionar los contratos OpenAPI y documentar la evidencia reproducible de los flujos locales por perfil.
   - Contratos revisados y [evidencia local](#evidencia-local-de-51) preparada para publicación en el repositorio. Sigue abierta la comprobación de los flujos agrícolas persistentes en Neon y Azure.

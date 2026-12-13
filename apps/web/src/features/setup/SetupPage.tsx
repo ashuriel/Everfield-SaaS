@@ -139,7 +139,8 @@ function UnitForm({ setup }: { setup: SetupView }) {
 
 function CropForm({ setup }: { setup: SetupView }) {
   const { organization } = useActiveOrganization()
-  const create = useCreateCrop(organization.id)
+  const inventoryAvailable = !setup.unavailable.includes('product')
+  const create = useCreateCrop(organization.id, inventoryAvailable)
   const { failure, setFailure, fieldMessage } = useWriteError()
   const units = PRODUCTION_UNITS.flatMap((code) => {
     const id = unitIdOf(setup.catalog, code)
@@ -160,7 +161,7 @@ function CropForm({ setup }: { setup: SetupView }) {
     <form className="app-form" onSubmit={submit} noValidate aria-label="Nuevo cultivo">
       {failure ? <FormError error={failure} operation="default" /> : null}
       <Field label="Nombre del cultivo" required {...register('name', { validate: (v) => (v.trim() ? true : 'Escribe el nombre del cultivo.') })} error={formState.errors.name?.message} />
-      <SelectField label="Unidad de producción" hint="Se usa para cosechar y vender. Se crea también el producto de inventario." options={units} {...register('productionUnitId', { required: 'Elige la unidad.' })} error={formState.errors.productionUnitId?.message} />
+      <SelectField label="Unidad de producción" hint={inventoryAvailable ? 'Se usa para cosechar y vender. Se crea también el producto de inventario.' : 'Se usa para registrar la producción del cultivo.'} options={units} {...register('productionUnitId', { required: 'Elige la unidad.' })} error={formState.errors.productionUnitId?.message} />
       <div className="app-form-actions">
         <Button type="submit" loading={create.isPending} loadingText="Guardando…">
           Crear cultivo
@@ -303,13 +304,14 @@ export function SetupPage() {
   const data = setup.data
   const missing = new Set(data.missing)
   const admin = organization.role === 'admin'
+  const unavailable = data.unavailable.filter((step) => admin || step !== 'buyer')
   const names = (rows: { data: { name: string } }[]) => rows.map((row) => row.data.name).join(', ')
   const adminOnly = <p className="app-muted">Lo crea quien administra la organización.</p>
 
   return (
     <div className="app-stack">
       {header}
-      {data.missing.length === 0 ? (
+      {data.missing.length === 0 && unavailable.length === 0 ? (
         <Card>
           <p>Todo listo. Ya puedes registrar labores, cosechas y ventas.</p>
           <div className="app-form-actions">
@@ -318,6 +320,9 @@ export function SetupPage() {
             </Link>
           </div>
         </Card>
+      ) : null}
+      {unavailable.length > 0 ? (
+        <p className="app-muted">Por ahora no están disponibles en este entorno: {unavailable.map((step) => STEP_TITLES[step]).join(', ')}.</p>
       ) : null}
       <StepCard step="farm" done={!missing.has('farm')} summary={names(data.catalog.farms)}>
         {admin ? <FarmForm setup={data} /> : adminOnly}
@@ -333,10 +338,10 @@ export function SetupPage() {
           {admin ? <ProductForm setup={data} /> : adminOnly}
         </StepCard>
       ) : null}
-      <StepCard step="cycle" done={!missing.has('cycle')} summary={data.activeCycleName}>
+      {data.unavailable.includes('cycle') ? null : <StepCard step="cycle" done={!missing.has('cycle')} summary={data.activeCycleName}>
         {missing.has('productionUnit') || missing.has('crop') ? <p className="app-muted">Primero crea la unidad productiva y el cultivo.</p> : <CycleForm setup={data} />}
-      </StepCard>
-      {admin ? (
+      </StepCard>}
+      {admin && !data.unavailable.includes('buyer') ? (
         <StepCard step="buyer" done={!missing.has('buyer')} summary={data.buyerNames.join(', ')}>
           <BuyerForm />
         </StepCard>

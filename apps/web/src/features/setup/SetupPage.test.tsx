@@ -1,15 +1,36 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
 import { EMPTY_DATA_KEY } from '../../mocks/agriDb.ts'
 import { renderApp } from '../../test/renderApp.tsx'
 import { setupMockApi, signIn } from '../../test/mockApi.ts'
 
-setupMockApi('all')
+const server = setupMockApi('all')
 
 const card = (title: string) => screen.getByRole('region', { name: title })
 
 describe('Configuración inicial (GET /setup)', () => {
+  it('permite crear un cultivo cuando las rutas de inventario, ciclos y compradores no están habilitadas', async () => {
+    const user = userEvent.setup()
+    let productWrites = 0
+    server.use(
+      ...['cycles', 'inventory/items', 'buyers'].map((path) =>
+        http.get(`*/api/v1/organizations/org-1/${path}`, () => new HttpResponse(null, { status: 404 }))),
+      http.post('*/api/v1/organizations/org-1/inventory/items', () => {
+        productWrites++
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    localStorage.setItem(EMPTY_DATA_KEY, 'vacio')
+    await signIn('productor.demo')
+    renderApp('/o/org-1/configurar')
+    expect(await screen.findByText(/Por ahora no están disponibles/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Nombre del cultivo/), 'Yuca')
+    await user.click(screen.getByRole('button', { name: 'Crear cultivo' }))
+    await waitFor(() => expect(within(card('Cultivo')).getByText('Listo')).toBeInTheDocument())
+    expect(productWrites).toBe(0)
+  })
   it('una organización vacía muestra lo que falta y crea finca, unidad, cultivo, ciclo y comprador', async () => {
     const user = userEvent.setup()
     localStorage.setItem(EMPTY_DATA_KEY, 'vacio')
